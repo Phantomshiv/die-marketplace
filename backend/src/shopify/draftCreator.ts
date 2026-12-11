@@ -7,6 +7,7 @@ import type {
 } from "../domain.js";
 import { request, type FetchLike } from "../http/retry.js";
 import { assertNoUserErrors, type ShopifyGraphql, type UserError } from "./client.js";
+import { findOnlineStorePublicationId, PUBLISH } from "./publisher.js";
 
 export interface DraftInput {
   /** Identifiant Drive du dépôt : sert à retrouver le brouillon lors d'un retraitement. */
@@ -148,6 +149,8 @@ interface StagedTarget {
 export interface ShopifyDraftCreatorOptions {
   /** Emplacement de stock ; à défaut, le premier emplacement de la boutique. */
   locationId?: string | undefined;
+  /** Publication cible ; à défaut, celle du canal « Boutique en ligne ». */
+  publicationId?: string | undefined;
   fetchImpl?: FetchLike | undefined;
 }
 
@@ -158,12 +161,26 @@ export function adminProductUrl(storeDomain: string, productGid: string): string
 
 export class ShopifyDraftCreator implements DraftCreator {
   private locationId: string | undefined;
+  private publicationId: string | undefined;
 
   constructor(
     private readonly shopify: ShopifyGraphql,
     private readonly options: ShopifyDraftCreatorOptions = {},
   ) {
     this.locationId = options.locationId;
+    this.publicationId = options.publicationId;
+  }
+
+  /**
+   * Rattache le produit au canal de vente. Un brouillon reste invisible, mais une fiche passée en
+   * « Active » depuis l'admin Shopify apparaît alors sur la boutique sans autre manipulation.
+   */
+  private async addToSalesChannel(productId: string): Promise<void> {
+    this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
+    const data = await this.shopify.query<{
+      publishablePublish: { userErrors: UserError[] };
+    }>(PUBLISH, { id: productId, input: [{ publicationId: this.publicationId }] });
+    assertNoUserErrors("publishablePublish", data.publishablePublish.userErrors);
   }
 
   private toDraft(product: { id: string; handle: string }, created: boolean): DraftProduct {
@@ -254,7 +271,11 @@ export class ShopifyDraftCreator implements DraftCreator {
   async createDraft(input: DraftInput): Promise<DraftProduct> {
     const { sourceId, listing, analysis, estimate, images } = input;
     const { currency, existing } = await this.findBySource(sourceId);
-    if (existing) return this.toDraft(existing, false);
+    if (existing) {
+      // Rejoué aussi sur un brouillon existant : la création a pu s'arrêter avant cette étape.
+      await this.addToSalesChannel(existing.id);
+      return this.toDraft(existing, false);
+    }
     // Shopify lit le prix dans la devise de la boutique, sans conversion.
     if (currency !== estimate.currency) {
       throw new Error(
@@ -303,6 +324,7 @@ export class ShopifyDraftCreator implements DraftCreator {
     );
     assertNoUserErrors("productSet", data.productSet.userErrors);
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
+    await this.addToSalesChannel(data.productSet.product.id);
     return this.toDraft(data.productSet.product, true);
   }
 }

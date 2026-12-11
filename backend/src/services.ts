@@ -122,6 +122,7 @@ export function createServices(config: AppConfig): Services {
         }),
         drafts: new ShopifyDraftCreator(shopify, {
           locationId: config.SHOPIFY_LOCATION_ID,
+          publicationId: config.SHOPIFY_PUBLICATION_ID,
         }),
         collections: new ShopifyCollections(shopify, {
           publicationId: config.SHOPIFY_PUBLICATION_ID,

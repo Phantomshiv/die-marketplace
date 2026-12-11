@@ -42,6 +42,12 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
         userErrors: [],
       },
     },
+    Publications: {
+      publications: {
+        nodes: [{ id: "gid://shopify/Publication/1", catalog: { title: "Online Store" } }],
+      },
+    },
+    Publish: { publishablePublish: { userErrors: [] } },
     ...overrides,
   };
   const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
@@ -139,6 +145,11 @@ describe("ShopifyDraftCreator", () => {
       created: true,
     });
     expect(uploads).toEqual(["https://upload.test/bucket"]);
+    // Rattaché au canal dès la création : activer la fiche depuis l'admin suffit à l'afficher.
+    expect(operations.find((o) => o.name === "Publish")?.variables).toEqual({
+      id: "gid://shopify/Product/42",
+      input: [{ publicationId: "gid://shopify/Publication/1" }],
+    });
     const product = operations.find((o) => o.name === "CreateDraft")?.variables.input;
     expect(product).toMatchObject({
       status: "DRAFT",
@@ -171,7 +182,7 @@ describe("ShopifyDraftCreator", () => {
     const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
 
     expect(draft).toMatchObject({ id: "gid://shopify/Product/7", created: false });
-    expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
+    expect(operations.map((o) => o.name)).toEqual(["FindBySource", "Publications", "Publish"]);
     expect(operations[0]?.variables).toEqual({ query: 'tag:"drive-drive123"' });
   });
 
