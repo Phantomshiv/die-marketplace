@@ -374,7 +374,14 @@ export function createPricingEngine(
 
       const market = valid.filter((c) => !c.reference);
       const sold = market.filter((c) => c.kind === "sold");
-      return checkPlausibility(
+      const prices = market.map((c) => c.price);
+      // Pièces et objet entier portent souvent le même titre : pour un véhicule ou un playset, l'écart se mesure
+      // avant le retrait des valeurs aberrantes, qui écarterait sinon le seul objet entier.
+      const mixed =
+        target.kind !== "FIGURINE" &&
+        prices.length > 0 &&
+        Math.max(...prices) > MAX_PRICE_SPREAD * Math.min(...prices);
+      const estimate = checkPlausibility(
         combineEstimate(
           valid.filter((c) => c.reference),
           sold.length >= MIN_SOLD_SAMPLE ? sold : market,
@@ -385,6 +392,18 @@ export function createPricingEngine(
         target.packaging,
         others,
       );
+      return mixed &&
+        estimate.suggestedPrice !== null &&
+        !estimate.reference?.usedAlone
+        ? {
+            ...estimate,
+            confidence: "low",
+            suggestedPrice: null,
+            implausible:
+              `Prix incohérents : de ${Math.min(...prices)} à ${Math.max(...prices)} ${estimate.currency} pour des annonces censées vendre le même objet. ` +
+              `Certaines ne vendent sans doute qu'une pièce.`,
+          }
+        : estimate;
     },
   };
 }

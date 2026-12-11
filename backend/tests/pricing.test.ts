@@ -1040,9 +1040,9 @@ describe("véhicules et playsets", () => {
         "1984 GI JOE KILLER W.H.A.L.E. W/ CUTTER",
       ),
     ).toBe(true);
-    expect(namesCharacter("U.S.S. Flagg", "1985 GI Joe Keel-Haul admiral")).toBe(
-      false,
-    );
+    expect(
+      namesCharacter("U.S.S. Flagg", "1985 GI Joe Keel-Haul admiral"),
+    ).toBe(false);
   });
 
   it("lit le rayon véhicule du marchand de référence et écarte ses boîtes et pièces seules", () => {
@@ -1059,8 +1059,9 @@ describe("véhicules et playsets", () => {
       )?.type,
     ).toBe("VEHICULE");
     expect(
-      judged("1989 VINTAGE ARAH NIGHT STORM VEHICLE NO FIGURE LOOSE 100% COMPLETE")
-        ?.type,
+      judged(
+        "1989 VINTAGE ARAH NIGHT STORM VEHICLE NO FIGURE LOOSE 100% COMPLETE",
+      )?.type,
     ).toBe("VEHICULE");
     expect(
       judged("1989 VINTAGE ARAH NIGHT STORM LOOSE BOX ONLY 100% COMPLETE")
@@ -1088,6 +1089,19 @@ describe("véhicules et playsets", () => {
       ),
     ).estimate(FLAGG);
     expect(estimate.confidence).toBe("low");
+    expect(estimate.suggestedPrice).toBeNull();
+    expect(estimate.implausible).toContain("Prix incohérents");
+  });
+
+  it("retire le prix quand un seul objet entier se perd parmi des pièces au même titre", async () => {
+    const estimate = await engineFor(
+      [20, 25, 30, 35, 40, 45, 10071].map((price, i) =>
+        comparable(price, {
+          title: "GI JOE USS Flagg 1985 playset",
+          url: `https://www.ebay.fr/itm/${6000 + i}`,
+        }),
+      ),
+    ).estimate(FLAGG);
     expect(estimate.suggestedPrice).toBeNull();
     expect(estimate.implausible).toContain("Prix incohérents");
   });
