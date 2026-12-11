@@ -119,7 +119,12 @@
           break
         endif
         assign fighter_count = fighter_count | plus: 1
-        echo item.featured_image | image_url: width: 480 | image_tag: class: 'fighter', alt: '', loading: 'eager', sizes: '240px'
+        assign hero = item.metafields.custom.hero.value
+        if hero
+          echo hero | image_url: width: 480 | image_tag: class: 'fighter fighter-hero', alt: '', loading: 'eager', sizes: '240px'
+        else
+          echo item.featured_image | image_url: width: 480 | image_tag: class: 'fighter', alt: '', loading: 'eager', sizes: '240px'
+        endif
       endfor
     endcapture
     assign fighter_count = 0
