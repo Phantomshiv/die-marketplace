@@ -179,6 +179,15 @@ describe("ShopifyDraftCreator", () => {
     expect(draft.warning).toContain("Canal indisponible");
   });
 
+  it("ne rattache pas au canal un brouillon sans prix", async () => {
+    const { client, operations, fetchImpl } = fakeShopify();
+    await new ShopifyDraftCreator(client, { fetchImpl }).createDraft({
+      ...input,
+      estimate: { ...input.estimate, confidence: "low", suggestedPrice: null },
+    });
+    expect(operations.some((o) => o.name === "Publish")).toBe(false);
+  });
+
   it("retrouve le brouillon du même dépôt Drive au lieu de le dupliquer", async () => {
     const { client, operations, fetchImpl } = fakeShopify({
       FindBySource: {

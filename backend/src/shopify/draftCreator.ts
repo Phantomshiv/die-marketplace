@@ -325,6 +325,8 @@ export class ShopifyDraftCreator implements DraftCreator {
     assertNoUserErrors("productSet", data.productSet.userErrors);
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
     const draft = this.toDraft(data.productSet.product, true);
+    // Sans prix, pas de canal : une fiche activée depuis l'admin serait en vente à 0.
+    if (estimate.suggestedPrice === null) return draft;
     try {
       await this.addToSalesChannel(draft.id);
     } catch (cause) {
