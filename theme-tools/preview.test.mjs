@@ -39,6 +39,9 @@ test('browser multipart product form is accepted with its condition property', a
   const response=await get('/cart/add.js',{method:'POST',headers:{Cookie:cookie},body:form});
   assert.equal(response.status,200); const cart=await response.json(); assert.equal(cart.total_price,8990); assert.equal(cart.items[0].properties['État'],'Très bon état');
 });
+test('demo cart cookies cannot accompany a cross-site navigation', async () => {
+  const response=await get('/cart.js'); assert.match(response.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
+});
 test('visitor input is never evaluated as Liquid source by the layout', async () => {
   const payload='{{ 7 | times: 7 }}';
   const html=await (await get(`/search?q=${encodeURIComponent(payload)}`)).text();
