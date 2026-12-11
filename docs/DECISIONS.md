@@ -10,10 +10,17 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Administrateur qui valide | `nizar.chaouch@gmail.com` | `ADMIN_EMAIL` |
 | Validation entre phases | Une PR par phase, fusionnée dès que la CI et la Devin Review sont propres | Sur demande |
 | Metafields | Namespace `custom.*` et 5 états `MINT`, `NEAR_MINT`, `GOOD`, `FAIR`, `POOR`, comme dans le cahier des charges ; champs ajoutés pour la fiche produit (défauts, année, boîte, notice, complet, édition spéciale) | `backend/src/shopify/draftCreator.ts` |
-| Sources de prix | SerpApi (ventes eBay réussies, annonces Etsy / Leboncoin) et API Browse eBay, comme dans le cahier des charges | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
+| Sources de prix | SerpApi (annonces en cours eBay, Etsy, Leboncoin) et API Browse eBay. Écart avec le cahier des charges : SerpApi ne fournit plus les ventes eBay terminées, l'estimation repose donc sur des prix demandés | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
+| Décote sur prix demandés | 10 % retirés du prix suggéré quand l'estimation repose sur des annonces en cours (décision de Nizar) | `ASKING_PRICE_DISCOUNT` dans `backend/src/pricing/engine.ts` |
 | Coefficients d'état | `MINT` +20 %, `NEAR_MINT` +10 %, `GOOD` 0 %, `FAIR` -30 %, `POOR` -60 % | `CONDITION_COEFFICIENTS` dans `backend/src/pricing/engine.ts` |
 | Moins de 3 comparables | Pas de brouillon : l'élément part en Erreurs avec un log | `MIN_COMPARABLES` |
 | Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |
 | Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (tag `drive-<id>` sur le produit) | - |
 | Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |
-| Modèle LLM par défaut | `gpt-4o` (OpenAI) ou `claude-sonnet-4-5` (Anthropic) | `LLM_MODEL` |
+| Modèle LLM par défaut | `gpt-4o` (OpenAI), `claude-sonnet-4-5` (Anthropic) ou `gemini-3.5-flash` (Gemini) | `LLM_MODEL` |
+| Fournisseur Vision | Gemini accepté en plus d'OpenAI et Anthropic, avec une clé AI Studio ou une clé Vertex AI en mode express | `LLM_PROVIDER`, `GEMINI_ENDPOINT` |
+| Liens de l'e-mail | Publier et rejeter ouvrent une page de confirmation ; l'action part au clic sur le bouton. Les messageries et antivirus ouvrent les liens d'un e-mail pour les analyser, un lien qui publie dès son ouverture publierait sans vous | `backend/src/validation/routes.ts` |
+| Usage unique des liens | Pas de liste de jetons consommés (pas de base) : le statut Shopify fait foi, un lien ne fait plus rien dès que le produit n'est plus un brouillon | - |
+| Rejet | Le brouillon est archivé dans Shopify (`ARCHIVED`), pas supprimé ; les photos restent dans `Marketplace_Traites` | `archive` dans `backend/src/shopify/publisher.ts` |
+| Publication | Le produit est publié sur le canal « Boutique en ligne » puis passé en `ACTIVE` | `SHOPIFY_PUBLICATION_ID` |
+| Durée des liens | 72 h | `JWT_TTL_HOURS` |

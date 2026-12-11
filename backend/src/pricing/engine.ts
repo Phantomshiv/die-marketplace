@@ -10,6 +10,9 @@ export const CONDITION_COEFFICIENTS: Record<Condition, number> = {
   POOR: 0.4,
 };
 
+/** Un prix demandé dépasse en général le prix réellement payé. */
+export const ASKING_PRICE_DISCOUNT = 0.1;
+
 const MIN_COMPARABLES = 3;
 /** En dessous de ce nombre de ventes réussies, les annonces actives complètent l'échantillon. */
 const MIN_SOLD_SAMPLE = 5;
@@ -64,17 +67,28 @@ export function filterRelevant(query: string, comparables: Comparable[]): Compar
   });
 }
 
-function roundPrice(value: number): number {
-  return value >= 20 ? Math.round(value) : Math.round(value * 2) / 2;
-}
-
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** Arrondi commercial ; la marge compense le bruit des multiplications flottantes (220,4999… pour 220,5). */
+function roundPrice(value: number): number {
+  const exact = value + 1e-9;
+  return exact >= 20 ? Math.round(exact) : Math.max(0.5, Math.round(exact * 2) / 2);
+}
+
+/** Une annonce eBay revient sous des adresses différentes selon la source : son numéro fait foi. */
+function listingKey(url: string): string {
+  const ebayItem = /ebay\.[a-z.]+\/itm\/(?:[^/?#]+\/)?(\d+)/i.exec(url)?.[1];
+  return ebayItem ? `ebay:${ebayItem}` : url;
+}
+
 function dedupe(comparables: Comparable[]): Comparable[] {
   const seen = new Set<string>();
-  return comparables.filter((c) => !seen.has(c.url) && Boolean(seen.add(c.url)));
+  return comparables.filter((c) => {
+    const key = listingKey(c.url);
+    return !seen.has(key) && Boolean(seen.add(key));
+  });
 }
 
 export function computeEstimate(
@@ -86,6 +100,7 @@ export function computeEstimate(
   const prices = kept.map((c) => c.price).sort((a, b) => a - b);
   const median = quantile(prices, 0.5);
   const coefficient = CONDITION_COEFFICIENTS[condition];
+  const askingPriceDiscount = kept.every((c) => c.kind === "sold") ? 0 : ASKING_PRICE_DISCOUNT;
   const references = [...kept]
     .sort(
       (a, b) =>
@@ -99,7 +114,8 @@ export function computeEstimate(
     median: round2(median),
     high: round2(prices.at(-1) ?? 0),
     conditionCoefficient: coefficient,
-    suggestedPrice: roundPrice(median * coefficient),
+    askingPriceDiscount,
+    suggestedPrice: roundPrice(median * coefficient * (1 - askingPriceDiscount)),
     sampleSize: kept.length,
     references,
   };

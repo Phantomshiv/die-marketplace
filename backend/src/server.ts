@@ -2,11 +2,15 @@ import "dotenv/config";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { runOnce, startPolling, type Poller } from "./pipeline/pipeline.js";
-import { createPipelineDeps } from "./services.js";
+import { createServices } from "./services.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  const app = buildApp({ logLevel: config.LOG_LEVEL });
+  const services = createServices(config);
+  const app = buildApp({
+    logLevel: config.LOG_LEVEL,
+    validation: services.validation,
+  });
   // Fastify refuse l'ajout d'un hook une fois le serveur à l'écoute.
   const watcher: { poller?: Poller } = {};
   app.addHook("onClose", async () => watcher.poller?.stop());
@@ -20,7 +24,7 @@ async function main(): Promise<void> {
     info: (message: string) => app.log.info(message),
     error: (message: string) => app.log.error(message),
   };
-  const deps = await createPipelineDeps(config, logger);
+  const deps = await services.createPipelineDeps(logger);
   watcher.poller = startPolling(
     () => runOnce(deps, { settleMs: config.DRIVE_SETTLE_SECONDS * 1000 }),
     config.DRIVE_POLL_INTERVAL_SECONDS * 1000,

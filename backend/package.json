@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:pipeline": "tsx scripts/test-pipeline.ts",
-    "google:auth": "tsx scripts/google-auth.ts"
+    "google:auth": "tsx scripts/google-auth.ts",
+    "preview": "tsx scripts/preview.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

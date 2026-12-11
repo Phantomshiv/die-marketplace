@@ -24,6 +24,7 @@ const configSchema = z.object({
     .regex(/^\d{4}-\d{2}$/)
     .default("2026-10"),
   SHOPIFY_LOCATION_ID: optionalString,
+  SHOPIFY_PUBLICATION_ID: optionalString,
 
   GOOGLE_CLIENT_ID: z.string().trim().min(1),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
@@ -41,9 +42,11 @@ const configSchema = z.object({
   GMAIL_SENDER: z.email(),
   ADMIN_EMAIL: z.email(),
 
-  LLM_PROVIDER: z.enum(["openai", "anthropic"]).default("openai"),
+  LLM_PROVIDER: z.enum(["openai", "anthropic", "gemini"]).default("openai"),
   OPENAI_API_KEY: optionalString,
   ANTHROPIC_API_KEY: optionalString,
+  GEMINI_API_KEY: optionalString,
+  GEMINI_ENDPOINT: z.enum(["ai-studio", "vertex"]).default("ai-studio"),
   LLM_MODEL: optionalString,
 
   EBAY_CLIENT_ID: optionalString,
@@ -80,6 +83,7 @@ function crossFieldIssues(env: Record<string, string | undefined>): string[] {
   const llmKeys: Record<string, string> = {
     openai: "OPENAI_API_KEY",
     anthropic: "ANTHROPIC_API_KEY",
+    gemini: "GEMINI_API_KEY",
   };
   const llmKey = llmKeys[provider];
   if (llmKey && !isSet(env[llmKey])) {

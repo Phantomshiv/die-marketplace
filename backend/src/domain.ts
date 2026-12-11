@@ -64,6 +64,8 @@ export interface PriceEstimate {
   median: number;
   high: number;
   conditionCoefficient: number;
+  /** Décote appliquée quand l'échantillon contient des prix demandés (0 s'il n'a que des ventes). */
+  askingPriceDiscount: number;
   suggestedPrice: number;
   sampleSize: number;
   /** Les 3 comparables les plus proches de la médiane. */

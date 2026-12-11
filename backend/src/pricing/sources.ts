@@ -40,9 +40,12 @@ interface SerpApiPrice {
   from?: { extracted?: number };
 }
 
-/** Ventes eBay terminées et vendues, via SerpApi (l'API Browse officielle ne les expose pas). */
-export class SerpApiEbaySoldSource implements PriceSource {
-  readonly name = "eBay (ventes réussies)";
+/**
+ * Annonces eBay en cours, via SerpApi. SerpApi a retiré le filtre des ventes terminées
+ * (`show_only=Sold` répond 400) : ces prix sont des prix demandés, pas des ventes conclues.
+ */
+export class SerpApiEbaySource implements PriceSource {
+  readonly name = "eBay (annonces en cours, SerpApi)";
 
   constructor(private readonly options: SerpApiOptions) {}
 
@@ -55,24 +58,30 @@ export class SerpApiEbaySoldSource implements PriceSource {
       engine: "ebay",
       ebay_domain: site.domain,
       _nkw: query,
-      show_only: "Sold",
       api_key: apiKey,
     });
     const body = await requestJson<{
-      organic_results?: { title?: string; link?: string; price?: SerpApiPrice }[];
+      organic_results?: {
+        title?: string;
+        link?: string;
+        price?: SerpApiPrice;
+        buying_format?: string;
+      }[];
     }>(
       `https://serpapi.com/search.json?${params}`,
       {},
       { service: "SerpApi", ...(fetchImpl ? { fetchImpl } : {}) },
     );
     return (body.organic_results ?? [])
+      // Une enchère en cours affiche la dernière mise, pas un prix de vente.
+      .filter((result) => result.buying_format !== "auction")
       .map((result) => ({
         title: result.title ?? "",
         price: result.price?.extracted ?? result.price?.from?.extracted ?? Number.NaN,
         currency,
         url: result.link ?? "",
         source: "eBay",
-        kind: "sold" as const,
+        kind: "active" as const,
       }))
       .filter(isValidComparable);
   }

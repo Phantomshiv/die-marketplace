@@ -43,6 +43,6 @@ npm run dev               # http://localhost:3000/healthz
 
 - [x] Phase 1 : setup et architecture
 - [x] Phase 2 : backend IA et pricing engine
-- [ ] Phase 3 : Gmail et endpoints de validation
+- [x] Phase 3 : Gmail et endpoints de validation
 - [ ] Phase 4 : thème Shopify rétro pixel
 - [ ] Phase 5 : documentation et déploiement

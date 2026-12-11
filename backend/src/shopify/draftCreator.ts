@@ -49,6 +49,7 @@ export function buildMetafields(
         high: estimate.high,
         suggested_price: estimate.suggestedPrice,
         condition_coefficient: estimate.conditionCoefficient,
+        asking_price_discount: estimate.askingPriceDiscount,
         sample_size: estimate.sampleSize,
         estimated_at: new Date().toISOString().slice(0, 10),
         references: estimate.references.map(({ title, price, url, source, kind }) => ({

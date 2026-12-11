@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Comparable } from "../src/domain.js";
 import {
   computeEstimate,
@@ -7,6 +7,7 @@ import {
   NoComparablesError,
   removeOutliers,
 } from "../src/pricing/engine.js";
+import { SerpApiEbaySource } from "../src/pricing/sources.js";
 import { FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
 
 function comparable(price: number, overrides: Partial<Comparable> = {}): Comparable {
@@ -56,6 +57,26 @@ describe("computeEstimate", () => {
     });
     expect(computeEstimate(sample, "FAIR", "EUR").suggestedPrice).toBe(49);
     expect(computeEstimate(sample, "GOOD", "EUR").suggestedPrice).toBe(70);
+  });
+
+  it("décote de 10 % le prix suggéré quand l'échantillon contient des prix demandés", () => {
+    const asked = [60, 70, 80].map((p) => comparable(p, { kind: "active" }));
+    expect(computeEstimate(asked, "GOOD", "EUR")).toMatchObject({
+      median: 70,
+      askingPriceDiscount: 0.1,
+      suggestedPrice: 63,
+    });
+    expect(computeEstimate(sample, "GOOD", "EUR").askingPriceDiscount).toBe(0);
+  });
+
+  it("arrondit au plus proche malgré le bruit flottant et ne descend jamais à zéro", () => {
+    const asked = (price: number) =>
+      [price, price, price].map((p, i) =>
+        comparable(p, { kind: "active", url: `https://exemple.test/${i}` }),
+      );
+    expect(computeEstimate(asked(350), "FAIR", "EUR").suggestedPrice).toBe(221);
+    expect(computeEstimate(asked(26.11), "GOOD", "EUR").suggestedPrice).toBe(23);
+    expect(computeEstimate(asked(0.65), "POOR", "EUR").suggestedPrice).toBe(0.5);
   });
 
   it("retient 3 références, les plus proches de la médiane d'abord", () => {
@@ -109,5 +130,51 @@ describe("createPricingEngine", () => {
 
     const allBroken = createPricingEngine({ sources: [broken], currency: "EUR" });
     await expect(allBroken.estimate("Pokémon Rouge", "GOOD")).rejects.toThrow("panne");
+  });
+
+  it("compte une seule fois une annonce eBay vue par deux sources", async () => {
+    const source = new FakePriceSource([
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/111?_skw=pokemon" }),
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/pokemon-rouge/111" }),
+      comparable(70, { kind: "active", url: "https://www.ebay.fr/itm/222" }),
+    ]);
+    const engine = createPricingEngine({ sources: [source], currency: "EUR" });
+    await expect(engine.estimate("Pokémon Rouge Game Boy", "GOOD")).rejects.toBeInstanceOf(
+      NoComparablesError,
+    );
+  });
+
+  it("ignore les enchères en cours des annonces eBay de SerpApi", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          organic_results: [
+            {
+              title: "Game Boy",
+              link: "https://www.ebay.fr/itm/1",
+              price: { extracted: 90 },
+              buying_format: "buy_it_now",
+            },
+            {
+              title: "Game Boy",
+              link: "https://www.ebay.fr/itm/2",
+              price: { extracted: 3.5 },
+              buying_format: "auction",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const source = new SerpApiEbaySource({
+      apiKey: "cle",
+      marketplaceId: "EBAY_FR",
+      currency: "EUR",
+      fetchImpl,
+    });
+
+    const comparables = await source.search("game boy");
+    expect(comparables.map((c) => [c.price, c.kind])).toEqual([[90, "active"]]);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain("show_only");
   });
 });

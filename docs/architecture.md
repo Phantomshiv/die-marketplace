@@ -18,7 +18,7 @@ flowchart LR
   end
   subgraph Marche[Sources de prix]
     E[eBay Browse API]
-    X[SerpApi : ventes eBay, Etsy, Leboncoin]
+    X[SerpApi : annonces eBay, Etsy, Leboncoin]
   end
   D --> W
   P --> E
@@ -42,7 +42,7 @@ flowchart LR
 | Shopify | Admin API GraphQL, jeton obtenu par client credentials grant | Correspond à l'app Dev Dashboard (client ID + secret) ; jeton de 24 h renouvelé automatiquement |
 | Surveillance Drive | Scrutation périodique du contenu de l'Inbox (`files.list`) | Les webhooks Drive expirent et exigent un domaine vérifié. Un élément traité quitte l'Inbox, la scrutation est donc idempotente sans base de données |
 | Authentification Google | OAuth 2.0 avec refresh token | Un compte de service ne peut pas envoyer de mail depuis une adresse Gmail personnelle |
-| Liens d'action e-mail | JWT HS256 à durée limitée, usage unique | Publication en 1 clic sans session |
+| Liens d'action e-mail | JWT HS256 à durée limitée, lié à un produit et à une action | Validation sans session ni mot de passe |
 
 ## Modules du backend
 
@@ -56,8 +56,9 @@ flowchart LR
 | `listing` | Titre, description HTML (transparence état et prix), tags | 2 |
 | `pipeline` | Enchaînement des étapes, archivage Traités / Erreurs, scrutation | 2 |
 | `shopify` | Création du produit `DRAFT`, médias, metafields `custom.*` | 2 |
-| `mail` | E-mail HTML de validation | 3 |
-| `actions` | Endpoints publier / rejeter protégés par JWT | 3 |
+| `mail` | Envoi par l'API Gmail (message MIME, photo intégrée) | 3 |
+| `auth` | Signature et vérification des jetons d'action | 3 |
+| `validation` | E-mail HTML de validation, endpoints `/actions/*`, publication ou archivage | 3 |
 | `http/retry` | Retries avec backoff exponentiel et respect des rate limits | 2 |
 
 ## Convention Google Drive
@@ -73,11 +74,11 @@ flowchart LR
 ## Pricing
 
 1. Requête de marché rédigée par le LLM (nom, plateforme, région).
-2. Sources interrogées en parallèle : ventes eBay réussies (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). Une source en panne n'arrête pas les autres.
+2. Sources interrogées en parallèle : annonces eBay en cours (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). SerpApi a retiré son filtre des ventes eBay terminées : aucune source actuelle ne fournit de ventes conclues, les prix sont des prix demandés. Une source en panne n'arrête pas les autres.
 3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
-4. Les ventes réussies priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
+4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
 5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
-6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4.
+6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4. Si l'échantillon contient des prix demandés (annonces en cours), une décote de 10 % s'applique en plus.
 7. Les 3 comparables les plus proches de la médiane sont conservés comme références.
 
 ## Idempotence et reprise
@@ -89,6 +90,22 @@ La création du produit n'est jamais rejouée après un timeout ou une erreur se
 Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite.
 
 Chaque produit est une pièce unique : stock suivi, quantité 1, survente interdite.
+
+## Validation humaine
+
+À chaque brouillon créé, l'administrateur reçoit un e-mail avec la photo principale, le diagnostic IA, le prix suggéré, les 3 comparables et trois liens signés :
+
+| Lien | Effet |
+| --- | --- |
+| `GET /actions/publish?token=` | Page de confirmation ; le bouton envoie un `POST` qui publie le produit sur la Boutique en ligne et le passe en `ACTIVE` |
+| `GET /actions/edit?token=` | Redirection vers la fiche du brouillon dans l'admin Shopify |
+| `GET /actions/reject?token=` | Page de confirmation ; le bouton envoie un `POST` qui passe le brouillon en `ARCHIVED` |
+
+Un `GET` ne modifie jamais rien : les messageries et antivirus ouvrent les liens d'un e-mail pour les analyser.
+
+Chaque jeton (JWT HS256, `JWT_SECRET`) porte l'identifiant du produit, l'action et une expiration (`JWT_TTL_HOURS`, 72 h par défaut). Un jeton « rejeter » ne peut pas publier. Le statut Shopify fait foi : dès que le produit n'est plus un brouillon, les liens ne font plus rien.
+
+Si l'e-mail ne part pas, l'élément va en Erreurs et son log donne le lien du brouillon dans l'admin Shopify.
 
 ## Metafields Shopify
 
