@@ -7,15 +7,22 @@ const optionalString = z
   .transform((value) => (value ? value : undefined));
 
 const configSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   PUBLIC_BASE_URL: z.url().default("http://localhost:3000"),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace"])
+    .default("info"),
 
   SHOPIFY_STORE_DOMAIN: z
     .string()
     .trim()
-    .regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i, "doit être de la forme xxx.myshopify.com"),
+    .regex(
+      /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i,
+      "doit être de la forme xxx.myshopify.com",
+    ),
   SHOPIFY_CLIENT_ID: z.string().trim().min(1),
   SHOPIFY_CLIENT_SECRET: z.string().trim().min(1),
   SHOPIFY_API_VERSION: z
@@ -92,22 +99,30 @@ function crossFieldIssues(env: Record<string, string | undefined>): string[] {
 
   const hasEbayId = isSet(env.EBAY_CLIENT_ID);
   if (hasEbayId !== isSet(env.EBAY_CLIENT_SECRET)) {
-    issues.push("EBAY_CLIENT_SECRET : EBAY_CLIENT_ID et EBAY_CLIENT_SECRET vont ensemble");
+    issues.push(
+      "EBAY_CLIENT_SECRET : EBAY_CLIENT_ID et EBAY_CLIENT_SECRET vont ensemble",
+    );
   }
   if (!hasEbayId && !isSet(env.SERPAPI_API_KEY)) {
-    issues.push("SERPAPI_API_KEY : au moins une source de prix est requise (eBay ou SerpApi)");
+    issues.push(
+      "SERPAPI_API_KEY : au moins une source de prix est requise (eBay ou SerpApi)",
+    );
   }
 
   return issues;
 }
 
 /** Valide les variables d'environnement ; les valeurs ne sont jamais incluses dans l'erreur. */
-export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+): AppConfig {
   const result = configSchema.safeParse(env);
   const issues = [
     ...(result.success
       ? []
-      : result.error.issues.map((issue) => `${issue.path.join(".")} : ${issue.message}`)),
+      : result.error.issues.map(
+          (issue) => `${issue.path.join(".")} : ${issue.message}`,
+        )),
     ...crossFieldIssues(env),
   ];
   if (!result.success || issues.length > 0) {

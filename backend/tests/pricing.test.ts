@@ -1130,6 +1130,22 @@ describe("véhicules et playsets", () => {
     expect(estimate.suggestedPrice).toBe(310);
   });
 
+  it("retire le prix quand deux prix de référence seuls s'écartent de plus de cinq fois", async () => {
+    const estimate = await engineFor(
+      [100, 600].map((price, i) =>
+        comparable(price, {
+          title: `1989 VINTAGE ARAH G.I. JOE NIGHT STORM VEHICLE LOOSE 100% COMPLETE (${i})`,
+          url: `https://onestopjoeshop.com/products/night-storm-ecart-${i}`,
+          source: "onestopjoeshop.com",
+          reference: true,
+          referenceKind: "VEHICULE",
+        }),
+      ),
+    ).estimate(NIGHT_STORM);
+    expect(estimate.suggestedPrice).toBeNull();
+    expect(estimate.confidence).toBe("low");
+  });
+
   it("estime un véhicule en écartant ses pièces détachées", async () => {
     const titles = [
       "GI Joe Night Storm Night Force 1989 vehicule",

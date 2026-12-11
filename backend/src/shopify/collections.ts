@@ -97,22 +97,35 @@ export class ShopifyCollections implements CollectionManager {
       collections: { nodes: { id: string; title: string }[] };
     }>(FIND, { query: `title:"${spec.title.replace(/["\\]/g, " ")}"` });
     // La recherche Shopify est approximative : seul un titre identique compte.
-    let id = found.collections.nodes.find((node) => node.title === spec.title)?.id;
+    let id = found.collections.nodes.find(
+      (node) => node.title === spec.title,
+    )?.id;
     if (!id) {
       const created = await this.shopify.query<{
-        collectionCreate: { collection: { id: string } | null; userErrors: UserError[] };
+        collectionCreate: {
+          collection: { id: string } | null;
+          userErrors: UserError[];
+        };
       }>(
         CREATE,
         {
           input: {
             title: spec.title,
-            ...(spec.templateSuffix ? { templateSuffix: spec.templateSuffix } : {}),
+            ...(spec.templateSuffix
+              ? { templateSuffix: spec.templateSuffix }
+              : {}),
             ruleSet: {
               appliedDisjunctively: false,
               rules: [
                 { column: "TAG", relation: "EQUALS", condition: spec.tag },
                 ...(spec.inStockOnly
-                  ? [{ column: "VARIANT_INVENTORY", relation: "GREATER_THAN", condition: "0" }]
+                  ? [
+                      {
+                        column: "VARIANT_INVENTORY",
+                        relation: "GREATER_THAN",
+                        condition: "0",
+                      },
+                    ]
                   : []),
               ],
             },
@@ -120,7 +133,10 @@ export class ShopifyCollections implements CollectionManager {
         },
         { idempotent: false },
       );
-      assertNoUserErrors("collectionCreate", created.collectionCreate.userErrors);
+      assertNoUserErrors(
+        "collectionCreate",
+        created.collectionCreate.userErrors,
+      );
       id = created.collectionCreate.collection?.id;
       if (!id) throw new Error("Shopify n'a pas renvoyé la collection créée.");
     }
@@ -129,7 +145,10 @@ export class ShopifyCollections implements CollectionManager {
     const published = await this.shopify.query<{
       publishablePublish: { userErrors: UserError[] };
     }>(PUBLISH, { id, input: [{ publicationId: this.publicationId }] });
-    assertNoUserErrors("publishablePublish", published.publishablePublish.userErrors);
+    assertNoUserErrors(
+      "publishablePublish",
+      published.publishablePublish.userErrors,
+    );
     this.known.add(spec.title);
   }
 }

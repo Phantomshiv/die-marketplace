@@ -28,7 +28,8 @@ async function main(): Promise<void> {
   watcher.poller = startPolling(
     () => runOnce(deps, { settleMs: config.DRIVE_SETTLE_SECONDS * 1000 }),
     config.DRIVE_POLL_INTERVAL_SECONDS * 1000,
-    (error) => logger.error(`Scrutation de l'Inbox en échec : ${error.message}`),
+    (error) =>
+      logger.error(`Scrutation de l'Inbox en échec : ${error.message}`),
   );
 }
 

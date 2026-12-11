@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-export const CONDITIONS = ["MINT", "NEAR_MINT", "GOOD", "FAIR", "POOR"] as const;
+export const CONDITIONS = [
+  "MINT",
+  "NEAR_MINT",
+  "GOOD",
+  "FAIR",
+  "POOR",
+] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
 /** Factions et sous-équipes de l'univers G.I. Joe : une collection Shopify par entrée. */
@@ -46,7 +52,13 @@ export const visionAnalysisSchema = z.object({
   conditionnement: z.enum(PACKAGINGS).catch("LOOSE"),
   categorie: z.enum(CATEGORIES).catch("Autre"),
   marque_licence: z.string().trim().default(""),
-  annee_estimee: z.coerce.number().int().min(1850).max(2100).nullable().catch(null),
+  annee_estimee: z.coerce
+    .number()
+    .int()
+    .min(1850)
+    .max(2100)
+    .nullable()
+    .catch(null),
   edition_speciale: z.boolean().default(false),
   etat: z.enum(CONDITIONS),
   defauts_detectes: z.array(z.string().trim().min(1)).default([]),

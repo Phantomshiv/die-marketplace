@@ -155,7 +155,10 @@ describe("e-mail de validation", () => {
     const warned = buildValidationEmail({
       from: "boutique@example.com",
       to: "admin@example.com",
-      result: { ...result, product: { ...result.product, warning: "Canal non rattaché" } },
+      result: {
+        ...result,
+        product: { ...result.product, warning: "Canal non rattaché" },
+      },
       links,
       mainImage: image,
       ttlHours: 72,
@@ -166,11 +169,20 @@ describe("e-mail de validation", () => {
   });
 
   it("signale la faible confiance et ne propose aucun prix quand les comparables manquent", () => {
-    const low = computeEstimate(sampleComparables().slice(0, 1), "NEAR_MINT", "EUR", 12);
+    const low = computeEstimate(
+      sampleComparables().slice(0, 1),
+      "NEAR_MINT",
+      "EUR",
+      12,
+    );
     const flagged = buildValidationEmail({
       from: "boutique@example.com",
       to: "admin@example.com",
-      result: { ...result, estimate: low, listing: buildListing(SAMPLE_ANALYSIS, low, "SKU") },
+      result: {
+        ...result,
+        estimate: low,
+        listing: buildListing(SAMPLE_ANALYSIS, low, "SKU"),
+      },
       links,
       mainImage: image,
       ttlHours: 72,
@@ -181,8 +193,12 @@ describe("e-mail de validation", () => {
       expect(body).toContain("12 annonce(s) écartée(s)");
       expect(body).not.toContain("prix suggéré");
     }
-    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").tags).toContain("Prix à vérifier");
-    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").descriptionHtml).not.toContain("Notre estimation");
+    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").tags).toContain(
+      "Prix à vérifier",
+    );
+    expect(
+      buildListing(SAMPLE_ANALYSIS, low, "SKU").descriptionHtml,
+    ).not.toContain("Notre estimation");
   });
 
   it("échappe le texte venu de l'analyse", () => {
@@ -305,7 +321,9 @@ describe("endpoints d'action", () => {
     const { publisher, app, path } = setup();
     publisher.add(PRODUCT_ID, listing.title, "DRAFT", 14).suggestedPrice = 600;
     const refused = await app.inject({ method: "POST", url: path("publish") });
-    expect(refused.body).toContain("inférieur à la moitié du prix estimé (600)");
+    expect(refused.body).toContain(
+      "inférieur à la moitié du prix estimé (600)",
+    );
     expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
 
     publisher.add(PRODUCT_ID, listing.title, "DRAFT", 300).suggestedPrice = 600;

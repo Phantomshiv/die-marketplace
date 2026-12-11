@@ -53,10 +53,15 @@ export function buildValidationEmail(
   const { analysis, estimate, listing } = result;
   const { currency } = estimate;
   const price = (amount: number) => formatPrice(amount, currency);
-  const suggested = estimate.suggestedPrice === null ? undefined : price(estimate.suggestedPrice);
+  const suggested =
+    estimate.suggestedPrice === null
+      ? undefined
+      : price(estimate.suggestedPrice);
   const reference = estimate.reference
     ? ` ; référence onestopjoeshop.com : ${price(estimate.reference.median)} sur ${estimate.reference.count} prix` +
-      (estimate.reference.usedAlone ? ", seule retenue (places de marché absentes ou trop éloignées)" : "")
+      (estimate.reference.usedAlone
+        ? ", seule retenue (places de marché absentes ou trop éloignées)"
+        : "")
     : " ; aucun prix de référence onestopjoeshop.com";
   const market =
     `${estimate.sampleSize} comparable(s) valide(s) : même figurine, même version, même conditionnement` +
@@ -93,7 +98,9 @@ export function buildValidationEmail(
     `<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 6px">`,
     row("Objet", escapeHtml(analysis.nom_objet)),
     row("Faction", escapeHtml(analysis.categorie)),
-    ...(listing.owner ? [row("Collection", escapeHtml(`Collection de ${listing.owner}`))] : []),
+    ...(listing.owner
+      ? [row("Collection", escapeHtml(`Collection de ${listing.owner}`))]
+      : []),
     row("État", escapeHtml(condition)),
     row("Confiance", `${analysis.score_confiance} %`),
     row("Rareté", `${analysis.score_rarete} / 100`),

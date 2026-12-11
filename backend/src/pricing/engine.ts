@@ -225,10 +225,7 @@ export function checkPlausibility(
 ): PriceEstimate {
   if (estimate.suggestedPrice === null) return estimate;
   // L'écart se mesure aussi sur la fourchette finale, prix de référence compris.
-  if (
-    !estimate.reference?.usedAlone &&
-    estimate.high > MAX_PRICE_SPREAD * estimate.low
-  ) {
+  if (estimate.high > MAX_PRICE_SPREAD * estimate.low) {
     return {
       ...estimate,
       confidence: "low",

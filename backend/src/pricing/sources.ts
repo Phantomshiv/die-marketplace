@@ -7,7 +7,12 @@ export interface PriceSource {
 }
 
 function isValidComparable(c: Comparable): boolean {
-  return Number.isFinite(c.price) && c.price > 0 && /^https?:\/\//.test(c.url) && c.title !== "";
+  return (
+    Number.isFinite(c.price) &&
+    c.price > 0 &&
+    /^https?:\/\//.test(c.url) &&
+    c.title !== ""
+  );
 }
 
 const EBAY_SITES: Record<string, { domain: string; currency: string }> = {
@@ -20,7 +25,11 @@ const EBAY_SITES: Record<string, { domain: string; currency: string }> = {
 };
 
 /** Les prix ne sont pas convertis : une source dans une autre devise fausserait l'estimation. */
-function assertCurrency(source: string, sourceCurrency: string, currency: string): void {
+function assertCurrency(
+  source: string,
+  sourceCurrency: string,
+  currency: string,
+): void {
   if (sourceCurrency !== currency) {
     throw new Error(
       `${source} renvoie des prix en ${sourceCurrency}, incompatibles avec PRICING_CURRENCY=${currency}.`,
@@ -52,7 +61,10 @@ export class SerpApiEbaySource implements PriceSource {
   async search(query: string): Promise<Comparable[]> {
     const { apiKey, marketplaceId, currency, fetchImpl } = this.options;
     const site = EBAY_SITES[marketplaceId];
-    if (!site) throw new Error(`EBAY_MARKETPLACE_ID non pris en charge : ${marketplaceId}.`);
+    if (!site)
+      throw new Error(
+        `EBAY_MARKETPLACE_ID non pris en charge : ${marketplaceId}.`,
+      );
     assertCurrency(this.name, site.currency, currency);
     const params = new URLSearchParams({
       engine: "ebay",
@@ -72,18 +84,23 @@ export class SerpApiEbaySource implements PriceSource {
       {},
       { service: "SerpApi", ...(fetchImpl ? { fetchImpl } : {}) },
     );
-    return (body.organic_results ?? [])
-      // Une enchère en cours affiche la dernière mise, pas un prix de vente.
-      .filter((result) => result.buying_format !== "auction")
-      .map((result) => ({
-        title: result.title ?? "",
-        price: result.price?.extracted ?? result.price?.from?.extracted ?? Number.NaN,
-        currency,
-        url: result.link ?? "",
-        source: "eBay",
-        kind: "active" as const,
-      }))
-      .filter(isValidComparable);
+    return (
+      (body.organic_results ?? [])
+        // Une enchère en cours affiche la dernière mise, pas un prix de vente.
+        .filter((result) => result.buying_format !== "auction")
+        .map((result) => ({
+          title: result.title ?? "",
+          price:
+            result.price?.extracted ??
+            result.price?.from?.extracted ??
+            Number.NaN,
+          currency,
+          url: result.link ?? "",
+          source: "eBay",
+          kind: "active" as const,
+        }))
+        .filter(isValidComparable)
+    );
   }
 }
 
@@ -96,7 +113,12 @@ export interface ExchangeRates {
 export class EcbExchangeRates implements ExchangeRates {
   private readonly cache = new Map<string, { value: number; day: string }>();
 
-  constructor(private readonly options: { fetchImpl?: FetchLike | undefined; now?: () => Date } = {}) {}
+  constructor(
+    private readonly options: {
+      fetchImpl?: FetchLike | undefined;
+      now?: () => Date;
+    } = {},
+  ) {}
 
   async rate(from: string, to: string): Promise<number> {
     if (from === to) return 1;
@@ -148,7 +170,13 @@ export class OneStopJoeShopSource implements PriceSource {
     const body = await requestJson<{
       resources?: {
         results?: {
-          products?: { title?: string; price?: string; url?: string; type?: string; available?: boolean }[];
+          products?: {
+            title?: string;
+            price?: string;
+            url?: string;
+            type?: string;
+            available?: boolean;
+          }[];
         };
       };
     }>(
@@ -169,9 +197,13 @@ export class OneStopJoeShopSource implements PriceSource {
         url: `https://onestopjoeshop.com${(product.url ?? "").split("?")[0]}`,
         source: "onestopjoeshop.com",
         // Une pièce épuisée s'est vendue à ce prix.
-        kind: product.available === false ? ("sold" as const) : ("active" as const),
+        kind:
+          product.available === false ? ("sold" as const) : ("active" as const),
         reference: true,
-        referenceKind: product.type === "Vehicle" ? ("VEHICULE" as const) : ("FIGURINE" as const),
+        referenceKind:
+          product.type === "Vehicle"
+            ? ("VEHICULE" as const)
+            : ("FIGURINE" as const),
       }))
       .filter(isValidComparable);
   }
@@ -183,7 +215,9 @@ const ACTIVE_MARKETPLACES = /etsy|leboncoin|ebay|rakuten|vinted/i;
 export class SerpApiShoppingSource implements PriceSource {
   readonly name = "Annonces actives (Etsy, Leboncoin)";
 
-  constructor(private readonly options: Omit<SerpApiOptions, "marketplaceId">) {}
+  constructor(
+    private readonly options: Omit<SerpApiOptions, "marketplaceId">,
+  ) {}
 
   async search(query: string): Promise<Comparable[]> {
     const { apiKey, currency, fetchImpl } = this.options;
@@ -246,9 +280,13 @@ export class EbayBrowseSource implements PriceSource {
 
   private async accessToken(): Promise<string> {
     const now = (this.options.now ?? Date.now)();
-    if (this.token && this.token.expiresAt - 60_000 > now) return this.token.value;
+    if (this.token && this.token.expiresAt - 60_000 > now)
+      return this.token.value;
     const { clientId, clientSecret } = this.options;
-    const body = await requestJson<{ access_token: string; expires_in: number }>(
+    const body = await requestJson<{
+      access_token: string;
+      expires_in: number;
+    }>(
       "https://api.ebay.com/identity/v1/oauth2/token",
       {
         method: "POST",
@@ -263,7 +301,10 @@ export class EbayBrowseSource implements PriceSource {
       },
       this.requestOptions,
     );
-    this.token = { value: body.access_token, expiresAt: now + body.expires_in * 1000 };
+    this.token = {
+      value: body.access_token,
+      expiresAt: now + body.expires_in * 1000,
+    };
     return body.access_token;
   }
 
@@ -287,7 +328,9 @@ export class EbayBrowseSource implements PriceSource {
       this.requestOptions,
     );
     return (body.itemSummaries ?? [])
-      .filter((item) => !item.price?.currency || item.price.currency === currency)
+      .filter(
+        (item) => !item.price?.currency || item.price.currency === currency,
+      )
       .map((item) => ({
         title: item.title ?? "",
         price: Number(item.price?.value),

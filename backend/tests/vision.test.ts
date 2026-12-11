@@ -6,7 +6,11 @@ import {
 import { parseVisionResponse, VisionParseError } from "../src/vision/prompt.js";
 import { SAMPLE_ANALYSIS } from "../src/testing/fakes.js";
 
-const image = { filename: "face.png", mimeType: "image/png", data: Buffer.from("png") };
+const image = {
+  filename: "face.png",
+  mimeType: "image/png",
+  data: Buffer.from("png"),
+};
 
 describe("parseVisionResponse", () => {
   it("accepte un JSON entouré d'un bloc de code", () => {
@@ -44,15 +48,17 @@ describe("parseVisionResponse", () => {
   });
 
   it("rejette une réponse sans JSON", () => {
-    expect(() => parseVisionResponse("Je ne peux pas analyser cette image.")).toThrow(
-      VisionParseError,
-    );
+    expect(() =>
+      parseVisionResponse("Je ne peux pas analyser cette image."),
+    ).toThrow(VisionParseError);
   });
 });
 
 describe("OpenAiVisionClient", () => {
   const reply = (content: string) =>
-    new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
+      status: 200,
+    });
 
   it("envoie les images en base64 et redemande une réponse mal formée", async () => {
     const fetchImpl = vi
@@ -106,11 +112,17 @@ describe("GeminiVisionClient", () => {
   });
 
   it("écarte les GIF, que Gemini n'accepte pas", async () => {
-    const gif = { filename: "anim.gif", mimeType: "image/gif", data: Buffer.from("gif") };
+    const gif = {
+      filename: "anim.gif",
+      mimeType: "image/gif",
+      data: Buffer.from("gif"),
+    };
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: JSON.stringify(SAMPLE_ANALYSIS) }] } }],
+          candidates: [
+            { content: { parts: [{ text: JSON.stringify(SAMPLE_ANALYSIS) }] } },
+          ],
         }),
         { status: 200 },
       ),
@@ -121,10 +133,9 @@ describe("GeminiVisionClient", () => {
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as {
       contents: { parts: { inlineData?: { mimeType: string } }[] }[];
     };
-    expect(body.contents[0]?.parts.map((part) => part.inlineData?.mimeType)).toEqual([
-      "image/png",
-      undefined,
-    ]);
+    expect(
+      body.contents[0]?.parts.map((part) => part.inlineData?.mimeType),
+    ).toEqual(["image/png", undefined]);
 
     await expect(client.analyze([gif])).rejects.toThrow("GIF");
     expect(fetchImpl).toHaveBeenCalledTimes(1);

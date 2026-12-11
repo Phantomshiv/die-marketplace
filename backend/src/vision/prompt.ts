@@ -1,4 +1,9 @@
-import { CATEGORIES, CONDITIONS, visionAnalysisSchema, type VisionAnalysis } from "../domain.js";
+import {
+  CATEGORIES,
+  CONDITIONS,
+  visionAnalysisSchema,
+  type VisionAnalysis,
+} from "../domain.js";
 
 export const VISION_SYSTEM_PROMPT = `Tu es l'expert d'une boutique qui vend exclusivement du G.I. Joe (Hasbro, toutes époques, y compris les éditions européennes Action Force) : figurines, véhicules entiers et playsets entiers (bases, quartiers généraux, porte-avions).
 À partir des photos d'UN SEUL objet, identifie-le, évalue son état et rédige sa fiche.
@@ -44,7 +49,8 @@ export class VisionParseError extends Error {
 export function parseVisionResponse(text: string): VisionAnalysis {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new VisionParseError("aucun objet JSON trouvé");
+  if (start === -1 || end <= start)
+    throw new VisionParseError("aucun objet JSON trouvé");
   let raw: unknown;
   try {
     raw = JSON.parse(text.slice(start, end + 1));
@@ -54,7 +60,9 @@ export function parseVisionResponse(text: string): VisionAnalysis {
   const result = visionAnalysisSchema.safeParse(raw);
   if (!result.success) {
     throw new VisionParseError(
-      result.error.issues.map((issue) => `${issue.path.join(".")} : ${issue.message}`).join(" ; "),
+      result.error.issues
+        .map((issue) => `${issue.path.join(".")} : ${issue.message}`)
+        .join(" ; "),
     );
   }
   return result.data;

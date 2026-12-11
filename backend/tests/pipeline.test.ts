@@ -37,7 +37,9 @@ async function setup(overrides: Partial<PipelineDeps> = {}) {
 describe("pipeline", () => {
   it("transforme un dossier de photos en brouillon Shopify et l'archive dans Traités", async () => {
     const onDraftCreated = vi.fn(async () => undefined);
-    const { drive, inbox, folders, drafts, vision, deps } = await setup({ onDraftCreated });
+    const { drive, inbox, folders, drafts, vision, deps } = await setup({
+      onDraftCreated,
+    });
     const item = await drive.createFolder("item_001", inbox.id);
     drive.addFile("face.jpg", "image/jpeg", item.id, png);
     drive.addFile("dos.jpg", "image/jpeg", item.id, png);
@@ -50,7 +52,9 @@ describe("pipeline", () => {
     const draft = drafts.drafts[0];
     expect(draft?.listing.sku).toMatch(/^JOE-1985-SNKEYESV2-NM-[0-9A-Z]{4}$/);
     expect(draft?.listing.descriptionHtml).toContain("Transparence sur l'état");
-    expect(draft?.listing.descriptionHtml).toContain("Légère usure de la peinture");
+    expect(draft?.listing.descriptionHtml).toContain(
+      "Légère usure de la peinture",
+    );
     expect(draft?.estimate.suggestedPrice).toBe(74);
     expect(draft?.images).toHaveLength(2);
     expect(drive.parentOf(item.id)).toBe(folders.processed);
@@ -79,8 +83,12 @@ describe("pipeline", () => {
     expect(outcome?.status).toBe("failed");
     expect(drafts.drafts).toHaveLength(0);
     expect(drive.parentOf(item.id)).toBe(folders.errors);
-    const log = (await drive.listChildren(item.id)).find((f) => f.name === "erreur.txt");
-    expect(log && drive.readText(log.id)).toMatch(/Étape : vision[\s\S]*quota LLM dépassé/);
+    const log = (await drive.listChildren(item.id)).find(
+      (f) => f.name === "erreur.txt",
+    );
+    expect(log && drive.readText(log.id)).toMatch(
+      /Étape : vision[\s\S]*quota LLM dépassé/,
+    );
   });
 
   it("dépose le log à côté d'une image seule en échec et continue avec les suivantes", async () => {
@@ -99,7 +107,9 @@ describe("pipeline", () => {
 
   it("ne duplique pas le brouillon ni la notification quand le même dépôt est retraité", async () => {
     const onDraftCreated = vi.fn(async () => undefined);
-    const { drive, inbox, folders, drafts, deps } = await setup({ onDraftCreated });
+    const { drive, inbox, folders, drafts, deps } = await setup({
+      onDraftCreated,
+    });
     const file = drive.addFile("gameboy.png", "image/png", inbox.id, png);
 
     await runOnce(deps);
@@ -219,7 +229,11 @@ describe("pipeline", () => {
     await runOnce(deps);
 
     expect(drive.parentOf(item.id)).toBe(folders.errors);
-    const log = (await drive.listChildren(item.id)).find((f) => f.name === "erreur.txt");
-    expect(log && drive.readText(log.id)).toContain("dossier « Collection - Mathieu »");
+    const log = (await drive.listChildren(item.id)).find(
+      (f) => f.name === "erreur.txt",
+    );
+    expect(log && drive.readText(log.id)).toContain(
+      "dossier « Collection - Mathieu »",
+    );
   });
 });

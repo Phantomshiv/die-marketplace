@@ -26,7 +26,11 @@ const LLM_TIMEOUT_MS = 120_000;
 
 /** Base commune : une réponse mal formée est redemandée une fois avant d'échouer. */
 abstract class LlmVisionClient implements VisionClient, TextLlm {
-  protected abstract complete(images: ProductImage[], system: string, user: string): Promise<string>;
+  protected abstract complete(
+    images: ProductImage[],
+    system: string,
+    user: string,
+  ): Promise<string>;
 
   completeText(system: string, user: string): Promise<string> {
     return this.complete([], system, user);
@@ -53,13 +57,22 @@ export class OpenAiVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
+  protected async complete(
+    images: ProductImage[],
+    system: string,
+    user: string,
+  ): Promise<string> {
     const { apiKey, model, fetchImpl } = this.options;
-    const body = await requestJson<{ choices?: { message?: { content?: string | null } }[] }>(
+    const body = await requestJson<{
+      choices?: { message?: { content?: string | null } }[];
+    }>(
       "https://api.openai.com/v1/chat/completions",
       {
         method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           model: model ?? OpenAiVisionClient.DEFAULT_MODEL,
           response_format: { type: "json_object" },
@@ -80,7 +93,11 @@ export class OpenAiVisionClient extends LlmVisionClient {
           ],
         }),
       },
-      { service: "OpenAI", timeoutMs: LLM_TIMEOUT_MS, ...(fetchImpl ? { fetchImpl } : {}) },
+      {
+        service: "OpenAI",
+        timeoutMs: LLM_TIMEOUT_MS,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      },
     );
     return body.choices?.[0]?.message?.content ?? "";
   }
@@ -93,9 +110,15 @@ export class AnthropicVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
+  protected async complete(
+    images: ProductImage[],
+    system: string,
+    user: string,
+  ): Promise<string> {
     const { apiKey, model, fetchImpl } = this.options;
-    const body = await requestJson<{ content?: { type: string; text?: string }[] }>(
+    const body = await requestJson<{
+      content?: { type: string; text?: string }[];
+    }>(
       "https://api.anthropic.com/v1/messages",
       {
         method: "POST",
@@ -126,7 +149,11 @@ export class AnthropicVisionClient extends LlmVisionClient {
           ],
         }),
       },
-      { service: "Anthropic", timeoutMs: LLM_TIMEOUT_MS, ...(fetchImpl ? { fetchImpl } : {}) },
+      {
+        service: "Anthropic",
+        timeoutMs: LLM_TIMEOUT_MS,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      },
     );
     return (body.content ?? [])
       .filter((block) => block.type === "text")
@@ -152,7 +179,11 @@ export class GeminiVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
+  protected async complete(
+    images: ProductImage[],
+    system: string,
+    user: string,
+  ): Promise<string> {
     const { apiKey, model, fetchImpl, endpoint = "ai-studio" } = this.options;
     const name = encodeURIComponent(model ?? GeminiVisionClient.DEFAULT_MODEL);
     // Gemini n'accepte pas les GIF : l'analyse se fait sur les autres photos du dépôt.

@@ -5,7 +5,12 @@ export const PROCESSED_FOLDER_NAME = "Marketplace_Traites";
 export const ERRORS_FOLDER_NAME = "Marketplace_Erreurs";
 
 /** Formats acceptés par Shopify et par les LLM Vision. */
-const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const SUPPORTED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 const MAX_IMAGES_PER_ITEM = 10;
 
 export class UnsupportedImagesError extends Error {
@@ -34,7 +39,9 @@ export interface InboxItem {
 
 /** « Collection - Mathieu » -> « Mathieu ». Un tel dossier regroupe les figurines d'un propriétaire. */
 export function collectionOwner(folderName: string): string | undefined {
-  const owner = /^collection\s*[-–—:]\s*(.+)$/i.exec(folderName.trim())?.[1]?.trim();
+  const owner = /^collection\s*[-–—:]\s*(.+)$/i
+    .exec(folderName.trim())?.[1]
+    ?.trim();
   return owner ? owner.replace(/\s+/g, " ") : undefined;
 }
 
@@ -50,7 +57,11 @@ export interface FolderConfig {
   errorsId?: string | undefined;
 }
 
-async function findOrCreate(drive: DriveClient, name: string, parentId: string): Promise<string> {
+async function findOrCreate(
+  drive: DriveClient,
+  name: string,
+  parentId: string,
+): Promise<string> {
   const existing = (await drive.listChildren(parentId)).find(
     (file) => isFolder(file) && file.name === name,
   );
@@ -65,8 +76,11 @@ export async function resolveFolders(
   return {
     inbox: config.inboxId,
     processed:
-      config.processedId ?? (await findOrCreate(drive, PROCESSED_FOLDER_NAME, config.inboxId)),
-    errors: config.errorsId ?? (await findOrCreate(drive, ERRORS_FOLDER_NAME, config.inboxId)),
+      config.processedId ??
+      (await findOrCreate(drive, PROCESSED_FOLDER_NAME, config.inboxId)),
+    errors:
+      config.errorsId ??
+      (await findOrCreate(drive, ERRORS_FOLDER_NAME, config.inboxId)),
   };
 }
 
@@ -87,15 +101,24 @@ export async function listInboxItems(
   options: ListOptions = {},
 ): Promise<InboxItem[]> {
   const { settleMs = 0, now = Date.now } = options;
-  const settled = (file: DriveFile): boolean => now() - Date.parse(file.modifiedTime) >= settleMs;
+  const settled = (file: DriveFile): boolean =>
+    now() - Date.parse(file.modifiedTime) >= settleMs;
 
-  const collect = async (parentId: string, owner?: string): Promise<InboxItem[]> => {
+  const collect = async (
+    parentId: string,
+    owner?: string,
+  ): Promise<InboxItem[]> => {
     const items: InboxItem[] = [];
     const base = { parentId, ...(owner ? { owner } : {}) };
     for (const entry of await drive.listChildren(parentId)) {
-      if (entry.id === folders.processed || entry.id === folders.errors) continue;
+      if (entry.id === folders.processed || entry.id === folders.errors)
+        continue;
       if (isFolder(entry)) {
-        if (entry.name === PROCESSED_FOLDER_NAME || entry.name === ERRORS_FOLDER_NAME) continue;
+        if (
+          entry.name === PROCESSED_FOLDER_NAME ||
+          entry.name === ERRORS_FOLDER_NAME
+        )
+          continue;
         const entryOwner = owner ? undefined : collectionOwner(entry.name);
         if (entryOwner) {
           // Le dossier de collection reste en place : seuls ses éléments sont traités et archivés.
@@ -105,10 +128,23 @@ export async function listInboxItems(
         const children = await drive.listChildren(entry.id);
         const images = children.filter(isImage);
         // Un dossier vide est sans doute en cours de dépôt : on attend qu'il contienne une image.
-        if (images.length === 0 || ![entry, ...children].every(settled)) continue;
-        items.push({ id: entry.id, name: entry.name, kind: "folder", images, ...base });
+        if (images.length === 0 || ![entry, ...children].every(settled))
+          continue;
+        items.push({
+          id: entry.id,
+          name: entry.name,
+          kind: "folder",
+          images,
+          ...base,
+        });
       } else if (isImage(entry) && settled(entry)) {
-        items.push({ id: entry.id, name: entry.name, kind: "file", images: [entry], ...base });
+        items.push({
+          id: entry.id,
+          name: entry.name,
+          kind: "file",
+          images: [entry],
+          ...base,
+        });
       }
     }
     return items;
@@ -116,7 +152,10 @@ export async function listInboxItems(
   return collect(folders.inbox);
 }
 
-export async function downloadImages(drive: DriveClient, item: InboxItem): Promise<ProductImage[]> {
+export async function downloadImages(
+  drive: DriveClient,
+  item: InboxItem,
+): Promise<ProductImage[]> {
   const usable = item.images
     .filter((file) => SUPPORTED_IMAGE_TYPES.has(file.mimeType))
     .slice(0, MAX_IMAGES_PER_ITEM);

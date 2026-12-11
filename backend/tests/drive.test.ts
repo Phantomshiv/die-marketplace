@@ -23,10 +23,9 @@ describe("resolveFolders", () => {
     const { drive, inbox, folders } = await setup();
     const again = await resolveFolders(drive, { inboxId: inbox.id });
     expect(again).toEqual(folders);
-    expect((await drive.listChildren(inbox.id)).map((f) => f.name).sort()).toEqual([
-      ERRORS_FOLDER_NAME,
-      PROCESSED_FOLDER_NAME,
-    ]);
+    expect(
+      (await drive.listChildren(inbox.id)).map((f) => f.name).sort(),
+    ).toEqual([ERRORS_FOLDER_NAME, PROCESSED_FOLDER_NAME]);
   });
 
   it("utilise les dossiers fournis explicitement", async () => {
@@ -36,7 +35,11 @@ describe("resolveFolders", () => {
       processedId: "traites",
       errorsId: "erreurs",
     });
-    expect(folders).toEqual({ inbox: inbox.id, processed: "traites", errors: "erreurs" });
+    expect(folders).toEqual({
+      inbox: inbox.id,
+      processed: "traites",
+      errors: "erreurs",
+    });
   });
 });
 
@@ -78,6 +81,8 @@ describe("downloadImages", () => {
     drive.addFile("photo.heic", "image/heic", inbox.id, png);
     const [item] = await listInboxItems(drive, folders);
     if (!item) throw new Error("élément attendu");
-    await expect(downloadImages(drive, item)).rejects.toThrow(UnsupportedImagesError);
+    await expect(downloadImages(drive, item)).rejects.toThrow(
+      UnsupportedImagesError,
+    );
   });
 });

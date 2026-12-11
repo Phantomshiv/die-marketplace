@@ -1,5 +1,11 @@
 import { ownerTag } from "../shopify/collections.js";
-import type { Condition, ItemKind, ListingContent, PriceEstimate, VisionAnalysis } from "../domain.js";
+import type {
+  Condition,
+  ItemKind,
+  ListingContent,
+  PriceEstimate,
+  VisionAnalysis,
+} from "../domain.js";
 
 export const CONDITION_LABELS: Record<Condition, string> = {
   MINT: "Neuf / Mint",
@@ -25,7 +31,9 @@ export function escapeHtml(text: string): string {
 }
 
 export function formatPrice(amount: number, currency: string): string {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(amount);
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(
+    amount,
+  );
 }
 
 function yesNo(value: boolean): string {
@@ -33,7 +41,10 @@ function yesNo(value: boolean): string {
 }
 
 /** Description HTML : texte du LLM (échappé), puis sections transparence sur l'état et sur le prix. */
-export function buildDescriptionHtml(analysis: VisionAnalysis, estimate: PriceEstimate): string {
+export function buildDescriptionHtml(
+  analysis: VisionAnalysis,
+  estimate: PriceEstimate,
+): string {
   const paragraphs = analysis.description
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())

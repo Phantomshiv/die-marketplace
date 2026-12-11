@@ -1,4 +1,8 @@
-import { FOLDER_MIME_TYPE, type DriveClient, type DriveFile } from "../drive/types.js";
+import {
+  FOLDER_MIME_TYPE,
+  type DriveClient,
+  type DriveFile,
+} from "../drive/types.js";
 
 interface Node extends DriveFile {
   parentId: string | null;
@@ -12,7 +16,12 @@ export class MemoryDrive implements DriveClient {
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  private add(name: string, mimeType: string, parentId: string | null, content: Buffer): Node {
+  private add(
+    name: string,
+    mimeType: string,
+    parentId: string | null,
+    content: Buffer,
+  ): Node {
     const node: Node = {
       id: `mem-${this.nextId++}`,
       name,
@@ -39,7 +48,12 @@ export class MemoryDrive implements DriveClient {
     return this.toFile(this.add(name, FOLDER_MIME_TYPE, null, Buffer.alloc(0)));
   }
 
-  addFile(name: string, mimeType: string, parentId: string, content: Buffer): DriveFile {
+  addFile(
+    name: string,
+    mimeType: string,
+    parentId: string,
+    content: Buffer,
+  ): DriveFile {
     return this.toFile(this.add(name, mimeType, parentId, content));
   }
 
@@ -61,17 +75,30 @@ export class MemoryDrive implements DriveClient {
     return this.get(fileId).content;
   }
 
-  async move(fileId: string, fromFolderId: string, toFolderId: string): Promise<void> {
+  async move(
+    fileId: string,
+    fromFolderId: string,
+    toFolderId: string,
+  ): Promise<void> {
     const node = this.get(fileId);
-    if (node.parentId !== fromFolderId) throw new Error(`${fileId} n'est pas dans ${fromFolderId}`);
+    if (node.parentId !== fromFolderId)
+      throw new Error(`${fileId} n'est pas dans ${fromFolderId}`);
     node.parentId = toFolderId;
   }
 
   async createFolder(name: string, parentId: string): Promise<DriveFile> {
-    return this.toFile(this.add(name, FOLDER_MIME_TYPE, parentId, Buffer.alloc(0)));
+    return this.toFile(
+      this.add(name, FOLDER_MIME_TYPE, parentId, Buffer.alloc(0)),
+    );
   }
 
-  async createTextFile(name: string, content: string, parentId: string): Promise<DriveFile> {
-    return this.toFile(this.add(name, "text/plain", parentId, Buffer.from(content, "utf8")));
+  async createTextFile(
+    name: string,
+    content: string,
+    parentId: string,
+  ): Promise<DriveFile> {
+    return this.toFile(
+      this.add(name, "text/plain", parentId, Buffer.from(content, "utf8")),
+    );
   }
 }

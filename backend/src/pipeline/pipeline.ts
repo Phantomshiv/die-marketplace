@@ -73,13 +73,19 @@ export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
   };
 }
 
-type Step = "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
+type Step =
+  "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
 
 function toError(value: unknown): Error {
   return value instanceof Error ? value : new Error(String(value));
 }
 
-export function formatErrorLog(item: InboxItem, step: Step, error: Error, date: Date): string {
+export function formatErrorLog(
+  item: InboxItem,
+  step: Step,
+  error: Error,
+  date: Date,
+): string {
   return [
     `Date : ${date.toISOString()}`,
     `Élément : ${item.name} (${item.id})`,
@@ -142,7 +148,9 @@ export async function analyzeItem(
         await deps.collections.ensure(spec);
       } catch (cause) {
         // Le brouillon existe : la collection sera retentée à la prochaine figurine concernée.
-        deps.logger?.error(`Collection « ${spec.title} » non créée : ${toError(cause).message}`);
+        deps.logger?.error(
+          `Collection « ${spec.title} » non créée : ${toError(cause).message}`,
+        );
       }
     }
   }
@@ -173,7 +181,10 @@ export async function analyzeItem(
 }
 
 /** Traite un élément et l'archive dans Traités ou, avec un log `.txt`, dans Erreurs. */
-export async function processItem(deps: PipelineDeps, item: InboxItem): Promise<ItemOutcome> {
+export async function processItem(
+  deps: PipelineDeps,
+  item: InboxItem,
+): Promise<ItemOutcome> {
   let step: Step = "téléchargement";
   try {
     const result = await analyzeItem(deps, item, (current) => {
@@ -184,9 +195,16 @@ export async function processItem(deps: PipelineDeps, item: InboxItem): Promise<
     return { status: "processed", item, result };
   } catch (cause) {
     const error = toError(cause);
-    deps.logger?.error(`« ${item.name} » en échec (${step}) : ${error.message}`);
+    deps.logger?.error(
+      `« ${item.name} » en échec (${step}) : ${error.message}`,
+    );
     try {
-      const log = formatErrorLog(item, step, error, (deps.now ?? (() => new Date()))());
+      const log = formatErrorLog(
+        item,
+        step,
+        error,
+        (deps.now ?? (() => new Date()))(),
+      );
       await archiveFailed(deps.drive, deps.folders, item, log);
     } catch (archiveError) {
       deps.logger?.error(
