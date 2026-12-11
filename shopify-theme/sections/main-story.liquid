@@ -1,0 +1,25 @@
+<article class="wrap section-space content-page">
+  <nav class="breadcrumbs" aria-label="Fil d’Ariane">
+    <a href="{{ routes.root_url }}">Accueil</a>
+    <span aria-hidden="true">/</span>
+    <span>{{ page.title | escape }}</span>
+  </nav>
+  <h1>{{ page.title | escape }}</h1>
+  <div class="prose">
+    <h2>Tout a commencé au retour d’un voyage</h2>
+    <p>Je m’appelle Diego, je viens de Valence, en Espagne, et je collectionne les G.I. Joe depuis l’enfance. Chaque fois que mon père rentrait d’un voyage, où qu’il soit allé dans le monde, il me rapportait une figurine ou un véhicule G.I. Joe. Dans ma tête, les deux allaient ensemble : la joie de retrouver mon père et la surprise qu’il avait rapportée pour moi.</p>
+
+    <h2>Trente ans plus tard, je chine toujours</h2>
+    <p>J’ai aujourd’hui plus de 400 figurines, sans compter les doublons. Chaque semaine, je parcours les marchés aux puces à la recherche de nouvelles pièces, et je continue de suivre les conférences consacrées à G.I. Joe. La chasse fait partie du plaisir. Passer des heures à comprendre ce que vaut une figurine, beaucoup moins.</p>
+
+    <h2>Une maison pour les passionnés de G.I. Joe</h2>
+    <p>Je n’ai jamais trouvé la marketplace G.I. Joe que j’aurais aimé utiliser : un endroit où l’on peut dénicher une pièce, comprendre sa valeur et transmettre celles dont on est prêt à se séparer. C’est pour ça que j’ai voulu créer DIE. et mettre ma passion au service des collectionneurs.</p>
+    <p>Que vous cherchiez à retrouver une figurine de votre enfance ou à passer le relais à un autre passionné, bienvenue. J’aimerais qu’ici, chaque collectionneur se sente chez lui et que chaque G.I. Joe puisse trouver une nouvelle maison.</p>
+    <p>Diego</p>
+  </div>
+  <a class="text-link" href="{{ routes.all_products_collection_url }}">Découvrir les figurines {% render 'icon', name: 'arrow' %}</a>
+</article>
+
+{% schema %}
+{"name":"Notre histoire","settings":[]}
+{% endschema %}

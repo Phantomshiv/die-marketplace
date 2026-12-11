@@ -8,10 +8,17 @@ before(async () => { await new Promise((resolve) => server.listen(0,'127.0.0.1',
 after(() => new Promise((resolve) => server.close(resolve)));
 const get = (path, options) => fetch(origin + path, options);
 test('real Liquid templates render the homepage, product, content, search and 404', async () => {
-  for (const [path,expected] of [['/','De vrais héros.'],['/products/snake-eyes-v2-1985','La fiche d’expertise'],['/pages/notre-histoire','Moins de neuf.'],['/pages/contact','aucun message'],['/search?q=Cobra','résultats']]) {
+  for (const [path,expected] of [['/','De vrais héros.'],['/products/snake-eyes-v2-1985','La fiche d’expertise'],['/pages/notre-histoire','<h1>Notre histoire</h1>'],['/pages/contact','aucun message'],['/search?q=Cobra','résultats']]) {
     const response=await get(path); assert.equal(response.status,200,path); const html=await response.text(); assert.ok(html.includes(expected),path); assert.ok(html.includes('DÉMONSTRATION')); assert.ok(!html.includes('{%'),path);
   }
   assert.equal((await get('/not-a-page')).status,404);
+});
+test('the story page renders Diego’s copy and links to the catalogue', async () => {
+  const html=await (await get('/pages/notre-histoire')).text();
+  assert.match(html,/Je m’appelle Diego, je viens de Valence, en Espagne/);
+  assert.match(html,/plus de 400 figurines, sans compter les doublons/);
+  assert.match(html,/chaque G\.I\. Joe puisse trouver une nouvelle maison/);
+  assert.match(html,/href="\/collections\/all">Découvrir les figurines/);
 });
 test('combined facets, active chips, prices and empty states survive rendering', async () => {
   const response=await get('/collections/all?filter.p.m.custom.faction=Night+Force&filter.v.price.lte=50&sort_by=price-ascending');

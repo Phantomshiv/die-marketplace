@@ -12,7 +12,7 @@ Le bandeau de démonstration, les pages explicatives et le checkout simulé sign
 2. Depuis `theme-tools/`, lancer `npx shopify theme dev --path ../shopify-theme --store NOM.myshopify.com`. L’authentification Shopify s’ouvre avec les droits du collaborateur. Cette commande n’a pas été exécutée ici faute d’accès à une boutique.
 3. Pour téléverser un thème de revue : `npx shopify theme push --path ../shopify-theme --store NOM.myshopify.com --unpublished`. Ne pas publier sans validation. Le dépôt est un monorepo : l’intégration GitHub Shopify ne peut pas prendre ce sous-dossier comme racine ; utiliser CLI ou une branche de distribution dédiée.
 4. Dans l’éditeur, configurer l’enseigne, les couleurs, le menu, les liens des rayons, les collections mises en avant et une photo éditoriale. Les illustrations de figurines incluses sont éditoriales, pas une promesse de stock.
-5. Créer `notre-histoire`, `faq`, `contact` dans Pages ; affecter le modèle `page.contact` au contact. Les liens du menu principal peuvent être remplacés dans le réglage de l’en-tête. Adapter les textes de présentation au vendeur réel.
+5. Dans Pages, créer « Notre histoire » (identifiant `notre-histoire`) et lui affecter le modèle `page.notre-histoire` ; le récit est fourni par le thème, donc le champ Contenu peut rester vide. Créer aussi `faq` et `contact`, puis affecter le modèle `page.contact` au contact. Les liens du menu principal peuvent être remplacés dans le réglage de l’en-tête.
 
 L’étagère d’accueil trie les produits chargés par date de publication décroissante. Pour un catalogue de plus de 50 pièces, sélectionner une collection « Nouveautés » dont l’ordre Shopify est « plus récents » : Liquid ne charge par défaut que les 50 premiers produits d’une collection.
 
