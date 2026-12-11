@@ -1,11 +1,12 @@
 /**
- * Aperçu local de la validation humaine : `npm run preview [-- photo.jpg [analyse.json]]`.
+ * Aperçu local de la validation humaine :
+ * `npm run preview [-- photo.jpg [analyse.json [estimation.json]]]`.
  * Sert l'e-mail de validation et les pages d'action sur http://localhost:3100, avec Shopify, Gmail
  * et les prix simulés. Rien n'est envoyé ni publié.
  */
 import { readFile } from "node:fs/promises";
 import { buildApp } from "../src/app.js";
-import type { Comparable, ProductImage } from "../src/domain.js";
+import type { Comparable, PriceEstimate, ProductImage } from "../src/domain.js";
 import { buildListing } from "../src/listing/listing.js";
 import { computeEstimate } from "../src/pricing/engine.js";
 import { generateSku } from "../src/sku/sku.js";
@@ -22,7 +23,7 @@ const PLACEHOLDER_PNG = Buffer.from(
   "base64",
 );
 const PORT = Number(process.env.PORT ?? 3100);
-const [photoPath, analysisPath] = process.argv.slice(2);
+const [photoPath, analysisPath, estimatePath] = process.argv.slice(2);
 
 const image: ProductImage = photoPath
   ? {
@@ -45,7 +46,9 @@ const comparables: Comparable[] = [48, 55, 59, 64, 70, 78].map(
     kind: "sold",
   }),
 );
-const estimate = computeEstimate(comparables, analysis.etat, "EUR");
+const estimate = estimatePath
+  ? (JSON.parse(await readFile(estimatePath, "utf8")) as PriceEstimate)
+  : computeEstimate(comparables, analysis.etat, "EUR");
 const sku = generateSku({
   category: analysis.categorie,
   year: analysis.annee_estimee,
