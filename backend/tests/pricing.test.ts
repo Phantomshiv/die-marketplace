@@ -1107,6 +1107,29 @@ describe("véhicules et playsets", () => {
     expect(estimate.implausible).toContain("Prix incohérents");
   });
 
+  it("chiffre sur les seuls prix de référence quand les annonces de place de marché sont mêlées", async () => {
+    const reference = (price: number, letter: string) =>
+      comparable(price, {
+        title: `1989 VINTAGE ARAH G.I. JOE NIGHT STORM VEHICLE LOOSE 100% COMPLETE (${letter})`,
+        url: `https://onestopjoeshop.com/products/night-storm-${letter}`,
+        source: "onestopjoeshop.com",
+        reference: true,
+        referenceKind: "VEHICULE",
+      });
+    const estimate = await engineFor([
+      reference(300, "a"),
+      reference(320, "b"),
+      ...[20, 280, 310].map((price, i) =>
+        comparable(price, {
+          title: "GI Joe Night Storm 1989 vehicule",
+          url: `https://www.ebay.fr/itm/${5000 + i}`,
+        }),
+      ),
+    ]).estimate(NIGHT_STORM);
+    expect(estimate.reference?.usedAlone).toBe(true);
+    expect(estimate.suggestedPrice).toBe(310);
+  });
+
   it("estime un véhicule en écartant ses pièces détachées", async () => {
     const titles = [
       "GI Joe Night Storm Night Force 1989 vehicule",

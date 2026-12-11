@@ -215,7 +215,7 @@ const PACKAGING_LABEL: Record<Packaging, string> = {
 export const MAX_PRICE_SPREAD = 5;
 
 /**
- * Contrôle indépendant de l'échantillon : un écart de prix démesuré trahit un échantillon mêlé ; la même figurine ne vaut pas moins scellée qu'en boîte,
+ * Contrôle indépendant de l'échantillon : la même figurine ne vaut pas moins scellée qu'en boîte,
  * ni moins en boîte que loose. Sinon l'échantillon est suspect et le prix est retiré.
  */
 export function checkPlausibility(
@@ -224,19 +224,6 @@ export function checkPlausibility(
   others: { packaging: Packaging; price: number }[],
 ): PriceEstimate {
   if (estimate.suggestedPrice === null) return estimate;
-  if (
-    !estimate.reference?.usedAlone &&
-    estimate.high > MAX_PRICE_SPREAD * estimate.low
-  ) {
-    return {
-      ...estimate,
-      confidence: "low",
-      suggestedPrice: null,
-      implausible:
-        `Prix incohérents : de ${estimate.low} à ${estimate.high} ${estimate.currency} pour des annonces censées vendre le même objet. ` +
-        `Certaines ne vendent sans doute qu'une pièce.`,
-    };
-  }
   for (const lower of ["BOITE", "LOOSE"] as const) {
     if (PACKAGING_RANK[lower] >= PACKAGING_RANK[packaging]) continue;
     const prices = others
@@ -374,17 +361,20 @@ export function createPricingEngine(
 
       const market = valid.filter((c) => !c.reference);
       const sold = market.filter((c) => c.kind === "sold");
-      const prices = market.map((c) => c.price);
-      // Pièces et objet entier portent souvent le même titre : pour un véhicule ou un playset, l'écart se mesure
+      const sample = sold.length >= MIN_SOLD_SAMPLE ? sold : market;
+      // Pièces et objet entier portent souvent le même titre. Pour un véhicule ou un playset, l'écart se mesure
       // avant le retrait des valeurs aberrantes, qui écarterait sinon le seul objet entier.
+      const prices = (
+        target.kind === "FIGURINE" ? removeOutliers(sample) : market
+      ).map((c) => c.price);
       const mixed =
-        target.kind !== "FIGURINE" &&
         prices.length > 0 &&
         Math.max(...prices) > MAX_PRICE_SPREAD * Math.min(...prices);
+      // Un échantillon mêlé ne compte pas : seuls les prix de référence peuvent encore chiffrer l'objet.
       const estimate = checkPlausibility(
         combineEstimate(
           valid.filter((c) => c.reference),
-          sold.length >= MIN_SOLD_SAMPLE ? sold : market,
+          mixed ? [] : sample,
           target.condition,
           options.currency,
           rejected,
@@ -392,13 +382,9 @@ export function createPricingEngine(
         target.packaging,
         others,
       );
-      return mixed &&
-        estimate.suggestedPrice !== null &&
-        !estimate.reference?.usedAlone
+      return mixed && estimate.suggestedPrice === null
         ? {
             ...estimate,
-            confidence: "low",
-            suggestedPrice: null,
             implausible:
               `Prix incohérents : de ${Math.min(...prices)} à ${Math.max(...prices)} ${estimate.currency} pour des annonces censées vendre le même objet. ` +
               `Certaines ne vendent sans doute qu'une pièce.`,
