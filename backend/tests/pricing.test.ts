@@ -722,6 +722,22 @@ describe("combineEstimate", () => {
 describe("judgeReferenceTitle", () => {
   const judged = (title: string) => judgeReferenceTitle(SNAKE_EYES, title);
 
+  it("lit un défaut annoncé, même sur une figurine scellée ou dite complète", () => {
+    expect(
+      judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 MOC CRACKED BUBBLE")
+        ?.damaged,
+    ).toBe(true);
+    expect(
+      judged(
+        "1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE 100% COMPLETE BROKEN THUMB",
+      )?.damaged,
+    ).toBe(true);
+    expect(
+      judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE 100% COMPLETE (d)")
+        ?.damaged,
+    ).toBe(false);
+  });
+
   it("ne prend pas la fiche du personnage pour un second objet", () => {
     for (const suffix of [
       "+ FULL FOIL CARD",

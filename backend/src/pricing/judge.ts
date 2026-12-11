@@ -129,6 +129,22 @@ export function provesSealed(title: string): boolean {
   );
 }
 
+/** Mots d'un titre qui annonce un exemplaire abîmé ou incomplet. */
+const DAMAGED = words(
+  "broken damaged cracked incomplete missing repaired casse cassee abime abimee incomplet",
+);
+const DAMAGED_PHRASES = ["for parts", "as is", "not complete", "pour pieces"];
+
+/** Garde-fou sans LLM : le titre annonce un exemplaire cassé, incomplet ou vendu pour pièces. */
+export function saysDamaged(title: string): boolean {
+  const found = tokens(title);
+  const flat = ` ${found.join(" ")} `;
+  return (
+    found.some((word) => DAMAGED.has(word)) ||
+    DAMAGED_PHRASES.some((phrase) => flat.includes(` ${phrase} `))
+  );
+}
+
 /** Mots d'un titre qui ne vend pas une figurine seule et entière : lot, carte seule, pièces, papiers. */
 const NOT_ONE_FIGURE = words(
   "lot lots bundle cardback cardbacks backer filecard filecards parts part accessory accessories " +
@@ -186,7 +202,9 @@ export function judgeReferenceTitle(
     sameVersion:
       target.version === null || found.includes(`v${target.version}`),
     packaging,
-    damaged: packaging === "LOOSE" && !flat.includes(" 100 complete "),
+    damaged:
+      saysDamaged(title) ||
+      (packaging === "LOOSE" && !flat.includes(" 100 complete ")),
   };
 }
 
