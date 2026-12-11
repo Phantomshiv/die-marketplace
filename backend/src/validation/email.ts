@@ -92,7 +92,8 @@ export function buildValidationEmail(
     `<h2 style="margin:0 0 6px;font-size:15px">Prix</h2>`,
     `<p style="margin:0 0 4px;font-size:24px"><strong>${escapeHtml(suggested)}</strong> <span style="font-size:13px;color:#566c86">prix suggéré</span></p>`,
     `<p style="margin:0 0 8px;color:#566c86">Marché : bas ${escapeHtml(price(estimate.low))}, médian ${escapeHtml(price(estimate.median))}, haut ${escapeHtml(price(estimate.high))} ` +
-      `(${estimate.sampleSize} comparables, coefficient d'état ${estimate.conditionCoefficient})</p>`,
+      `(${estimate.sampleSize} comparables, coefficient d'état ${estimate.conditionCoefficient}` +
+      `${estimate.askingPriceDiscount > 0 ? `, décote de ${Math.round(estimate.askingPriceDiscount * 100)} % sur les prix demandés` : ""})</p>`,
     `<ul style="margin:0 0 18px;padding-left:20px">`,
     ...estimate.references.map(
       (reference) =>

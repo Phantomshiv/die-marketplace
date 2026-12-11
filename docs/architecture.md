@@ -78,7 +78,7 @@ flowchart LR
 3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
 4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
 5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
-6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4.
+6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4. Si l'échantillon contient des prix demandés (annonces en cours), une décote de 10 % s'applique en plus.
 7. Les 3 comparables les plus proches de la médiane sont conservés comme références.
 
 ## Idempotence et reprise

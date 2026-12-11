@@ -59,6 +59,16 @@ describe("computeEstimate", () => {
     expect(computeEstimate(sample, "GOOD", "EUR").suggestedPrice).toBe(70);
   });
 
+  it("décote de 10 % le prix suggéré quand l'échantillon contient des prix demandés", () => {
+    const asked = [60, 70, 80].map((p) => comparable(p, { kind: "active" }));
+    expect(computeEstimate(asked, "GOOD", "EUR")).toMatchObject({
+      median: 70,
+      askingPriceDiscount: 0.1,
+      suggestedPrice: 63,
+    });
+    expect(computeEstimate(sample, "GOOD", "EUR").askingPriceDiscount).toBe(0);
+  });
+
   it("retient 3 références, les plus proches de la médiane d'abord", () => {
     const estimate = computeEstimate(
       [40, 68, 70, 71, 100].map((p) => comparable(p)),

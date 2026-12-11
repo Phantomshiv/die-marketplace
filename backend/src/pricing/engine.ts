@@ -10,6 +10,9 @@ export const CONDITION_COEFFICIENTS: Record<Condition, number> = {
   POOR: 0.4,
 };
 
+/** Un prix demandé dépasse en général le prix réellement payé. */
+export const ASKING_PRICE_DISCOUNT = 0.1;
+
 const MIN_COMPARABLES = 3;
 /** En dessous de ce nombre de ventes réussies, les annonces actives complètent l'échantillon. */
 const MIN_SOLD_SAMPLE = 5;
@@ -95,6 +98,7 @@ export function computeEstimate(
   const prices = kept.map((c) => c.price).sort((a, b) => a - b);
   const median = quantile(prices, 0.5);
   const coefficient = CONDITION_COEFFICIENTS[condition];
+  const askingPriceDiscount = kept.every((c) => c.kind === "sold") ? 0 : ASKING_PRICE_DISCOUNT;
   const references = [...kept]
     .sort(
       (a, b) =>
@@ -108,7 +112,8 @@ export function computeEstimate(
     median: round2(median),
     high: round2(prices.at(-1) ?? 0),
     conditionCoefficient: coefficient,
-    suggestedPrice: roundPrice(median * coefficient),
+    askingPriceDiscount,
+    suggestedPrice: roundPrice(median * coefficient * (1 - askingPriceDiscount)),
     sampleSize: kept.length,
     references,
   };
