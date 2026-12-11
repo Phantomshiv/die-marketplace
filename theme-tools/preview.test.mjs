@@ -57,5 +57,5 @@ test('structured data has a numeric EUR offer and does not mistake mint for new'
   const json=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(json.offers.priceCurrency,'EUR'); assert.equal(json.offers.price,109.9); assert.equal(json.offers.itemCondition,'https://schema.org/UsedCondition');
   const sold=await (await get('/products/dreamcast-vendue')).text(); assert.ok(sold.includes('Cette pièce est vendue')); assert.ok(sold.includes('OutOfStock'));
-  const checkout=await (await get('/checkout')).text(); assert.ok(checkout.includes('Aucun achat ni débit')); assert.ok(!checkout.includes('name="card_number"'));
+  const checkout=await (await get('/checkout')).text(); assert.ok(checkout.includes('Aucun achat ni débit')); assert.ok(checkout.includes('<title>Paiement — Démonstration')); assert.ok(!checkout.includes('name="card_number"'));
 });

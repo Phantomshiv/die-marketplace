@@ -136,6 +136,7 @@ export const server = createServer(async (req, res) => {
     else if (url.pathname === '/search') { template='search'; const q=url.searchParams.get('q') || ''; const found=findProducts(q); extra.search={performed:Boolean(q),terms:q,results:found,results_count:found.length}; title='Recherche'; }
     else if (url.pathname.startsWith('/pages/')) { const page=pages[url.pathname.split('/').pop()]; if (page) { template=url.pathname.endsWith('/contact') ? 'page.contact' : 'page'; extra.page=page; title=page.title; } }
     const checkout = url.pathname === '/checkout';
+    if (checkout) title='Paiement — Démonstration';
     if (template === '404' && !checkout) code=404;
     const settings=JSON.parse(await readFile(join(theme,'config/settings_data.json'),'utf8')).current;
     const context={...extra,settings,shop:{name:'DIE. Marketplace',currency:'EUR',policies:[]},cart:cartData(items),request:{locale:{iso_code:'fr'},page_type:template},routes:{root_url:'/',all_products_collection_url:'/collections/all',search_url:'/search',cart_url:'/cart'},collections:{all:makeCollection(new URL('http://localhost/collections/all'))},page_title:title,page_description:'Jeux, consoles et trésors de la pop culture. Une seconde vie pour vos premières passions.',canonical_url:`${url.origin}${url.pathname}`,current_page:1,paginate:{pages:1},form:{},content_for_header:'<meta name="robots" content="noindex,nofollow">'};
