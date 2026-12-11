@@ -1,4 +1,10 @@
-import type { Comparable, Condition, Packaging, PriceEstimate, PricingTarget } from "../domain.js";
+import type {
+  Comparable,
+  Condition,
+  Packaging,
+  PriceEstimate,
+  PricingTarget,
+} from "../domain.js";
 import {
   confirmsEdition,
   isOriginal,
@@ -47,7 +53,9 @@ export function removeOutliers(comparables: Comparable[]): Comparable[] {
   const q1 = quantile(prices, 0.25);
   const q3 = quantile(prices, 0.75);
   const margin = 1.5 * (q3 - q1);
-  return comparables.filter((c) => c.price >= q1 - margin && c.price <= q3 + margin);
+  return comparables.filter(
+    (c) => c.price >= q1 - margin && c.price <= q3 + margin,
+  );
 }
 
 function round2(value: number): number {
@@ -57,7 +65,9 @@ function round2(value: number): number {
 /** Arrondi commercial ; la marge compense le bruit des multiplications flottantes (220,4999… pour 220,5). */
 function roundPrice(value: number): number {
   const exact = value + 1e-9;
-  return exact >= 20 ? Math.round(exact) : Math.max(0.5, Math.round(exact * 2) / 2);
+  return exact >= 20
+    ? Math.round(exact)
+    : Math.max(0.5, Math.round(exact * 2) / 2);
 }
 
 /** Une annonce eBay revient sous des adresses différentes selon la source : son numéro fait foi. */
@@ -77,7 +87,9 @@ export function computeEstimate(
   const prices = kept.map((c) => c.price).sort((a, b) => a - b);
   const median = quantile(prices, 0.5);
   const coefficient = CONDITION_COEFFICIENTS[condition];
-  const askingPriceDiscount = kept.every((c) => c.kind === "sold") ? 0 : ASKING_PRICE_DISCOUNT;
+  const askingPriceDiscount = kept.every((c) => c.kind === "sold")
+    ? 0
+    : ASKING_PRICE_DISCOUNT;
   const references = [...kept]
     .sort(
       (a, b) =>
@@ -93,7 +105,9 @@ export function computeEstimate(
     high: round2(prices.at(-1) ?? 0),
     conditionCoefficient: coefficient,
     askingPriceDiscount,
-    suggestedPrice: enough ? roundPrice(median * coefficient * (1 - askingPriceDiscount)) : null,
+    suggestedPrice: enough
+      ? roundPrice(median * coefficient * (1 - askingPriceDiscount))
+      : null,
     sampleSize: kept.length,
     rejectedCount,
     references,
@@ -119,23 +133,41 @@ export function combineEstimate(
   currency: string,
   rejectedCount = 0,
 ): PriceEstimate {
-  const marketEstimate = computeEstimate(market, condition, currency, rejectedCount);
+  const marketEstimate = computeEstimate(
+    market,
+    condition,
+    currency,
+    rejectedCount,
+  );
   if (references.length === 0) return marketEstimate;
 
   const prices = references.map((c) => c.price).sort((a, b) => a - b);
   const reference = round2(quantile(prices, 0.5));
   const marketUsable = marketEstimate.suggestedPrice !== null;
-  const gap = marketUsable ? Math.max(marketEstimate.median / reference, reference / marketEstimate.median) : 1;
+  const gap = marketUsable
+    ? Math.max(
+        marketEstimate.median / reference,
+        reference / marketEstimate.median,
+      )
+    : 1;
   const agrees = marketUsable && gap <= MAX_REFERENCE_GAP;
   const alone = !agrees && references.length >= MIN_REFERENCES;
   const all = agrees ? [...references, ...removeOutliers(market)] : references;
   const allPrices = all.map((c) => c.price).sort((a, b) => a - b);
-  const marketShare = agrees ? (1 - REFERENCE_WEIGHT) * marketEstimate.median : 0;
-  const median = agrees ? REFERENCE_WEIGHT * reference + marketShare : reference;
-  const askingPriceDiscount = (marketEstimate.askingPriceDiscount * marketShare) / median;
+  const marketShare = agrees
+    ? (1 - REFERENCE_WEIGHT) * marketEstimate.median
+    : 0;
+  const median = agrees
+    ? REFERENCE_WEIGHT * reference + marketShare
+    : reference;
+  const askingPriceDiscount =
+    (marketEstimate.askingPriceDiscount * marketShare) / median;
   const coefficient = CONDITION_COEFFICIENTS[condition];
   const priced = agrees || alone;
-  const closest = (list: Comparable[]) => [...list].sort((a, b) => Math.abs(a.price - median) - Math.abs(b.price - median));
+  const closest = (list: Comparable[]) =>
+    [...list].sort(
+      (a, b) => Math.abs(a.price - median) - Math.abs(b.price - median),
+    );
   return {
     confidence: priced ? "ok" : "low",
     currency,
@@ -144,7 +176,9 @@ export function combineEstimate(
     high: round2(allPrices.at(-1) ?? 0),
     conditionCoefficient: coefficient,
     askingPriceDiscount,
-    suggestedPrice: priced ? roundPrice(median * coefficient * (1 - askingPriceDiscount)) : null,
+    suggestedPrice: priced
+      ? roundPrice(median * coefficient * (1 - askingPriceDiscount))
+      : null,
     ...(priced
       ? {}
       : {
@@ -152,15 +186,30 @@ export function combineEstimate(
             ? `Prix incohérent : médiane des places de marché ${marketEstimate.median} ${currency}, contre un seul prix de référence à ${reference} ${currency}.`
             : `Un seul prix de référence (${reference} ${currency}) et trop peu d'annonces de la même figurine dans le même conditionnement.`,
         }),
-    reference: { median: reference, count: references.length, usedAlone: alone },
+    reference: {
+      median: reference,
+      count: references.length,
+      usedAlone: alone,
+    },
     sampleSize: all.length,
     rejectedCount: rejectedCount + (agrees ? 0 : market.length),
-    references: [...closest(references), ...(agrees ? closest(marketEstimate.references) : [])].slice(0, 3),
+    references: [
+      ...closest(references),
+      ...(agrees ? closest(marketEstimate.references) : []),
+    ].slice(0, 3),
   };
 }
 
-const PACKAGING_RANK: Record<Packaging, number> = { LOOSE: 0, BOITE: 1, SCELLE: 2 };
-const PACKAGING_LABEL: Record<Packaging, string> = { LOOSE: "loose", BOITE: "en boîte", SCELLE: "scellée" };
+const PACKAGING_RANK: Record<Packaging, number> = {
+  LOOSE: 0,
+  BOITE: 1,
+  SCELLE: 2,
+};
+const PACKAGING_LABEL: Record<Packaging, string> = {
+  LOOSE: "loose",
+  BOITE: "en boîte",
+  SCELLE: "scellée",
+};
 
 /**
  * Contrôle indépendant de l'échantillon : la même figurine ne vaut pas moins scellée qu'en boîte,
@@ -174,7 +223,10 @@ export function checkPlausibility(
   if (estimate.suggestedPrice === null) return estimate;
   for (const lower of ["BOITE", "LOOSE"] as const) {
     if (PACKAGING_RANK[lower] >= PACKAGING_RANK[packaging]) continue;
-    const prices = others.filter((o) => o.packaging === lower).map((o) => o.price).sort((a, b) => a - b);
+    const prices = others
+      .filter((o) => o.packaging === lower)
+      .map((o) => o.price)
+      .sort((a, b) => a - b);
     if (prices.length < MIN_COMPARABLES) continue;
     const reference = round2(quantile(prices, 0.5));
     if (estimate.median < reference) {
@@ -204,7 +256,9 @@ export interface PricingEngine {
 
 /** Requête de secours, plus large : le tri écarte ensuite ce qui n'est pas la même figurine. */
 function fallbackQuery(target: PricingTarget): string {
-  return ["GI Joe", target.character, target.year ?? ""].filter(Boolean).join(" ");
+  return ["GI Joe", target.character, target.year ?? ""]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -214,9 +268,13 @@ function fallbackQuery(target: PricingTarget): string {
  * Les prix de référence d'un marchand spécialisé pèsent plus que les places de marché (voir combineEstimate).
  * Les ventes réussies priment sur les annonces actives. Une source en panne n'arrête pas les autres.
  */
-export function createPricingEngine(options: PricingEngineOptions): PricingEngine {
+export function createPricingEngine(
+  options: PricingEngineOptions,
+): PricingEngine {
   async function search(query: string): Promise<Comparable[]> {
-    const settled = await Promise.allSettled(options.sources.map((source) => source.search(query)));
+    const settled = await Promise.allSettled(
+      options.sources.map((source) => source.search(query)),
+    );
     const all: Comparable[] = [];
     const failures: unknown[] = [];
     settled.forEach((result, index) => {
@@ -224,10 +282,14 @@ export function createPricingEngine(options: PricingEngineOptions): PricingEngin
         all.push(...result.value);
       } else {
         failures.push(result.reason);
-        options.onSourceError?.(options.sources[index]?.name ?? "?", result.reason);
+        options.onSourceError?.(
+          options.sources[index]?.name ?? "?",
+          result.reason,
+        );
       }
     });
-    if (failures.length === options.sources.length && failures.length > 0) throw failures[0];
+    if (failures.length === options.sources.length && failures.length > 0)
+      throw failures[0];
     return all;
   }
 
@@ -250,10 +312,15 @@ export function createPricingEngine(options: PricingEngineOptions): PricingEngin
             confirmsEdition(target, c.title),
         );
         // Les titres du marchand de référence sont structurés : triés sans LLM, avant les autres.
-        const candidates = [...named.filter((c) => c.reference), ...named.filter((c) => !c.reference)].slice(0, MAX_JUDGED);
+        const candidates = [
+          ...named.filter((c) => c.reference),
+          ...named.filter((c) => !c.reference),
+        ].slice(0, MAX_JUDGED);
         const referenceCount = candidates.filter((c) => c.reference).length;
         const judgements = [
-          ...candidates.slice(0, referenceCount).map((c) => judgeReferenceTitle(target, c.title)),
+          ...candidates
+            .slice(0, referenceCount)
+            .map((c) => judgeReferenceTitle(target, c.title)),
           ...(await options.judge.judge(
             target,
             candidates.slice(referenceCount).map((c) => c.title),
@@ -261,18 +328,32 @@ export function createPricingEngine(options: PricingEngineOptions): PricingEngin
         ];
         const kept = candidates.filter((c, index) => {
           const judgement = judgements[index];
-          return judgement !== undefined && isValidComparable(target, c, judgement);
+          return (
+            judgement !== undefined && isValidComparable(target, c, judgement)
+          );
         });
         valid.push(...kept);
         candidates.forEach((c, index) => {
           const judgement = judgements[index];
-          if (!judgement || judgement.damaged || !isSameFigure(target, c, judgement)) return;
+          if (
+            !judgement ||
+            judgement.damaged ||
+            !isSameFigure(target, c, judgement)
+          )
+            return;
           const packaging = provenPackaging(c, judgement);
-          if (packaging && packaging !== target.packaging) others.push({ packaging, price: c.price });
+          if (packaging && packaging !== target.packaging)
+            others.push({ packaging, price: c.price });
         });
         rejected += fresh.length - kept.length;
-        // Une cible scellée ou en boîte a aussi besoin d'annonces moins cotées pour le contrôle de plausibilité.
-        if (valid.filter((c) => !c.reference).length >= MIN_COMPARABLES && (target.packaging === "LOOSE" || others.length >= MIN_COMPARABLES)) break;
+        // La requête large suit tant qu'il manque des prix de référence, ou des annonces moins cotées
+        // pour le contrôle de plausibilité d'une cible scellée ou en boîte.
+        if (
+          valid.filter((c) => !c.reference).length >= MIN_COMPARABLES &&
+          valid.filter((c) => c.reference).length >= MIN_REFERENCES &&
+          (target.packaging === "LOOSE" || others.length >= MIN_COMPARABLES)
+        )
+          break;
       }
 
       const market = valid.filter((c) => !c.reference);

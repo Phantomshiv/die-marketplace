@@ -578,7 +578,8 @@ describe("createPricingEngine", () => {
     await expect(engine.estimate(SNAKE_EYES)).resolves.toMatchObject({
       confidence: "ok",
     });
-    expect(errors).toHaveLength(1);
+    // Une erreur par requête : sans prix de référence, la requête large suit la première.
+    expect(errors).toEqual(["Source simulée", "Source simulée"]);
 
     await expect(
       engineFor(new Error("panne")).estimate(SNAKE_EYES),
@@ -797,6 +798,40 @@ describe("judgeReferenceTitle", () => {
     }).estimate(SNAKE_EYES);
     expect(estimate.suggestedPrice).toBe(105);
     expect(judge.calls.flat()).toEqual([]);
+  });
+});
+
+describe("requête large pour les prix de référence", () => {
+  it("cherche encore les prix de référence quand la première requête n'en a pas trouvé", async () => {
+    const market = [70, 75, 80].map((price) => ({
+      title: "GI Joe Snake Eyes v2 1985 loose",
+      price,
+      currency: "EUR",
+      url: `https://exemple.test/${price}`,
+      source: "eBay",
+      kind: "sold" as const,
+    }));
+    const references = [200, 210].map((price) => ({
+      title: "1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE 100% COMPLETE",
+      price,
+      currency: "EUR",
+      url: `https://onestopjoeshop.com/products/${price}`,
+      source: "onestopjoeshop.com",
+      kind: "sold" as const,
+      reference: true,
+    }));
+    const estimate = await createPricingEngine({
+      sources: [
+        {
+          name: "Simulée",
+          search: async (query) =>
+            query === SNAKE_EYES.query ? market : references,
+        },
+      ],
+      judge: new FakeJudge(),
+      currency: "EUR",
+    }).estimate(SNAKE_EYES);
+    expect(estimate.reference).toMatchObject({ count: 2, usedAlone: true });
   });
 });
 
