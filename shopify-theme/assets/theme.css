@@ -45,10 +45,11 @@ img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;bor
 .battle-burst{position:absolute;left:50%;top:50%;width:clamp(70px,11vw,150px);aspect-ratio:1;margin:calc(clamp(70px,11vw,150px)/-2) 0 0 calc(clamp(70px,11vw,150px)/-2);z-index:4;background:radial-gradient(circle,#fff 0 22%,#f8d34a 23% 55%,#e8622a 56%);clip-path:polygon(50% 0,61% 28%,90% 12%,74% 40%,100% 50%,74% 60%,90% 88%,61% 72%,50% 100%,39% 72%,10% 88%,26% 60%,0 50%,26% 40%,10% 12%,39% 28%);transform:scale(0);animation:battle-burst 1.8s ease-out -.9s infinite}
 .fighter:only-of-type~.laser,.fighter:only-of-type~.battle-burst{display:none}
 .battle-stage{container-type:inline-size}
-.fighter-hero{--charge:24cqw;height:88%;bottom:4%;max-width:30%;aspect-ratio:auto;object-fit:contain;object-position:bottom;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 10px 8px #000a);animation-name:battle-hero!important}
+.fighter-hero{--charge:24cqw;height:88%;bottom:4%;max-width:30%;aspect-ratio:auto;object-fit:contain;object-position:bottom;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 10px 8px #000a)}
+.battle-stage .fighter-hero{animation-name:battle-hero}
 .fighter-hero:nth-of-type(2n){scale:-1 1}
 .fighter-hero:nth-of-type(n+3){--charge:11cqw;height:70%}
-.fighter-hero:only-of-type{animation-name:battle-solo!important}
+.battle-stage .fighter-hero:only-of-type{animation-name:battle-solo}
 @keyframes battle-hero{0%,30%{transform:translateX(0) rotate(-2deg)}40%{transform:translateX(-2cqw) rotate(-8deg)}50%{transform:translateX(var(--charge)) rotate(7deg) scale(1.06)}58%{transform:translateX(calc(var(--charge)*.6)) rotate(-5deg)}70%,100%{transform:translateX(0) rotate(-2deg)}}
 @keyframes battle-rays{to{transform:rotate(360deg)}}
 @keyframes battle-left{0%,30%{transform:translateX(0) rotate(-5deg)}40%{transform:translateX(-8%) rotate(-12deg)}50%{transform:translateX(120%) rotate(9deg) scale(1.06)}58%{transform:translateX(70%) rotate(-6deg)}70%,100%{transform:translateX(0) rotate(-5deg)}}
