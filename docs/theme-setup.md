@@ -56,7 +56,7 @@ Les prix des metafields sont exprimés en unités de devise (euros), ceux de Sho
 
 `npm run check` exécute Shopify Theme Check avec le niveau d’échec `error`. `npm test` vérifie les pages Liquid réellement rendues, les paramètres de filtres et de tri, les cas de recherche, les stocks uniques, le panier et l’absence de vrai checkout. La CI s’exécute indépendamment du backend ; aucune clé Shopify requise.
 
-Les sprites sont des SVG originaux en pixel art ; l’animation décorative est masquée aux lecteurs d’écran et arrêtée avec `prefers-reduced-motion`. Les dialogues natifs piègent le focus ; le tiroir de filtres dispose d’un cycle clavier, Échap et retour au déclencheur. Aucun avis, note client ou rabais fictif n’est affiché.
+Les illustrations sont des SVG originaux ; l’animation décorative est masquée aux lecteurs d’écran et arrêtée avec `prefers-reduced-motion`. Les dialogues natifs piègent le focus ; le tiroir de filtres dispose d’un cycle clavier, Échap et retour au déclencheur. Aucun avis, note client ou rabais fictif n’est affiché.
 
 ## Univers G.I. Joe et collections de propriétaire
 

@@ -1,7 +1,7 @@
 # Médias et polices
 
 - `shopify-theme/assets/dm-sans.ttf` : DM Sans, Google Fonts, SIL Open Font License 1.1. [Source et licence](https://github.com/google/fonts/tree/main/ofl/dmsans).
-- `shopify-theme/assets/silkscreen.ttf` : Silkscreen, Jason Kottke / Google Fonts, SIL Open Font License 1.1. [Source et licence](https://github.com/google/fonts/tree/main/ofl/silkscreen).
+- `shopify-theme/assets/saira-stencil.ttf` : Saira Stencil One, Omnibus-Type / Google Fonts, SIL Open Font License 1.1. [Source et licence](https://github.com/google/fonts/tree/main/ofl/sairastencilone).
 - `hero-gameboy.jpg` : photo éditoriale téléchargée via [Unsplash](https://images.unsplash.com/photo-1531525645387-7f14be1bdbbd), utilisée sous [licence Unsplash](https://unsplash.com/license). Les marques appartiennent à leurs titulaires. Photo illustrative, pas un produit vendu.
 - `gameboy.webp` : [Game-Boy-FL.jpg](https://commons.wikimedia.org/wiki/File:Game-Boy-FL.jpg), Evan-Amos, domaine public. Version optimisée WebP.
 - `playstation.webp` : [PlayStation-SCPH-1000-with-Controller.jpg](https://commons.wikimedia.org/wiki/File:PlayStation-SCPH-1000-with-Controller.jpg), Evan-Amos, domaine public. Version optimisée WebP.
