@@ -69,6 +69,15 @@ describe("computeEstimate", () => {
     expect(computeEstimate(sample, "GOOD", "EUR").askingPriceDiscount).toBe(0);
   });
 
+  it("arrondit au plus proche malgré le bruit flottant et ne descend jamais à zéro", () => {
+    const asked = (price: number) =>
+      [price, price, price].map((p, i) =>
+        comparable(p, { kind: "active", url: `https://exemple.test/${i}` }),
+      );
+    expect(computeEstimate(asked(350), "FAIR", "EUR").suggestedPrice).toBe(221);
+    expect(computeEstimate(asked(0.65), "POOR", "EUR").suggestedPrice).toBe(0.5);
+  });
+
   it("retient 3 références, les plus proches de la médiane d'abord", () => {
     const estimate = computeEstimate(
       [40, 68, 70, 71, 100].map((p) => comparable(p)),

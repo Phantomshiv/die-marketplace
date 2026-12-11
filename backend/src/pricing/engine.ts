@@ -67,12 +67,14 @@ export function filterRelevant(query: string, comparables: Comparable[]): Compar
   });
 }
 
-function roundPrice(value: number): number {
-  return value >= 20 ? Math.round(value) : Math.round(value * 2) / 2;
-}
-
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** Arrondi commercial ; le passage par les centimes efface le bruit des multiplications flottantes. */
+function roundPrice(value: number): number {
+  const cents = round2(value);
+  return cents >= 20 ? Math.round(cents) : Math.max(0.5, Math.round(cents * 2) / 2);
 }
 
 /** Une annonce eBay revient sous des adresses différentes selon la source : son numéro fait foi. */
