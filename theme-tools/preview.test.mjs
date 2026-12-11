@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { request as httpRequest } from 'node:http';
 import { server } from './preview.mjs';
 
 let origin;
@@ -41,6 +42,10 @@ test('browser multipart product form is accepted with its condition property', a
 });
 test('demo cart cookies cannot accompany a cross-site navigation', async () => {
   const response=await get('/cart.js'); assert.match(response.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
+});
+test('malformed request metadata is rejected without stopping the server', async () => {
+  const status=await new Promise((resolve,reject) => { const req=httpRequest({hostname:'127.0.0.1',port:server.address().port,path:'/',headers:{Host:'['}},(res) => { res.resume(); resolve(res.statusCode); }); req.on('error',reject); req.end(); });
+  assert.equal(status,400); assert.equal((await get('/cart.js')).status,200);
 });
 test('visitor input is never evaluated as Liquid source by the layout', async () => {
   const payload='{{ 7 | times: 7 }}';

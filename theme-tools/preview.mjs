@@ -93,8 +93,10 @@ async function body(req) {
   return Object.fromEntries(new URLSearchParams(value.toString()));
 }
 export const server = createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
   const send = (code, data, type='text/html; charset=utf-8') => { res.writeHead(code, { 'Content-Type':type, 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store' }); res.end(data); };
+  let url;
+  try { url=new URL(req.url,`http://${req.headers.host}`); }
+  catch { return send(400,'Requête invalide.','text/plain; charset=utf-8'); }
   const json = (code, data) => send(code, JSON.stringify(data), 'application/json; charset=utf-8');
   try {
     if (url.pathname.startsWith('/assets/')) {
