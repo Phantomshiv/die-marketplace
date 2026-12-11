@@ -113,7 +113,7 @@ export const server = createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/assets/')) {
       const file = basename(decodeURIComponent(url.pathname));
-      const types = {css:'text/css',js:'text/javascript',jpg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',ttf:'font/ttf'};
+      const types = {css:'text/css',js:'text/javascript',jpg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml',ttf:'font/ttf'};
       const ext = file.split('.').pop(); if (!types[ext]) return send(404,'Not found','text/plain');
       try { return send(200,await readFile(join(theme,'assets',file)),types[ext]); } catch { return send(404,'Not found','text/plain'); }
     }
