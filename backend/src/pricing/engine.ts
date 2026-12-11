@@ -71,10 +71,10 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Arrondi commercial ; le passage par les centimes efface le bruit des multiplications flottantes. */
+/** Arrondi commercial ; la marge compense le bruit des multiplications flottantes (220,4999… pour 220,5). */
 function roundPrice(value: number): number {
-  const cents = round2(value);
-  return cents >= 20 ? Math.round(cents) : Math.max(0.5, Math.round(cents * 2) / 2);
+  const exact = value + 1e-9;
+  return exact >= 20 ? Math.round(exact) : Math.max(0.5, Math.round(exact * 2) / 2);
 }
 
 /** Une annonce eBay revient sous des adresses différentes selon la source : son numéro fait foi. */

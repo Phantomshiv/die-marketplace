@@ -75,6 +75,7 @@ describe("computeEstimate", () => {
         comparable(p, { kind: "active", url: `https://exemple.test/${i}` }),
       );
     expect(computeEstimate(asked(350), "FAIR", "EUR").suggestedPrice).toBe(221);
+    expect(computeEstimate(asked(26.11), "GOOD", "EUR").suggestedPrice).toBe(23);
     expect(computeEstimate(asked(0.65), "POOR", "EUR").suggestedPrice).toBe(0.5);
   });
 
