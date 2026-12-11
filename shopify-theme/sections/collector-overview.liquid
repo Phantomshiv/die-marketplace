@@ -107,11 +107,26 @@
   {% comment %} La grille et cette section partagent le paramètre `page` : au-delà de la page 1, les chiffres seraient faux. {% endcomment %}
   {% if current_page > 1 %}<p class="collector-note"><a class="text-link" href="{{ collection.url }}">Voir la vue d’ensemble de la collection</a></p>
   {% elsif piece_count > 0 %}
-  {% comment %} Bandeau animé : les pièces les plus chères de la collection, en pixel art tiré de leurs photos. {% endcomment %}
-  {% assign fighter_count = 0 %}
-  <div class="battle" data-battle>
-    <canvas width="240" height="60" aria-hidden="true"></canvas>
-    <div class="battle-caption"><span class="pixel">PIÈCES MAÎTRESSES</span><ul>{% for item in ranked %}{% unless item.available and item.featured_image %}{% continue %}{% endunless %}{% if fighter_count >= 4 %}{% break %}{% endif %}{% assign fighter_count = fighter_count | plus: 1 %}<li><a href="{{ item.url }}" data-fighter="{{ item.featured_image | image_url: width: 64, height: 64, crop: 'center' }}">{{ item.title | escape }}</a></li>{% endfor %}</ul></div>
+  {% comment %} Bandeau animé : les pièces les plus chères de la collection s'affrontent, avec la photo de leur fiche. {% endcomment %}
+  {% liquid
+    assign fighter_count = 0
+    capture fighter_images
+      for item in ranked
+        unless item.available and item.featured_image
+          continue
+        endunless
+        if fighter_count >= 4
+          break
+        endif
+        assign fighter_count = fighter_count | plus: 1
+        echo item.featured_image | image_url: width: 480 | image_tag: class: 'fighter', alt: '', loading: 'eager', sizes: '240px'
+      endfor
+    endcapture
+    assign fighter_count = 0
+  %}
+  <div class="battle">
+    <div class="battle-stage" aria-hidden="true">{{ fighter_images }}<span class="laser laser-red"></span><span class="laser laser-blue"></span><span class="battle-burst"></span></div>
+    <div class="battle-caption"><span class="pixel">PIÈCES MAÎTRESSES</span><ul>{% for item in ranked %}{% unless item.available and item.featured_image %}{% continue %}{% endunless %}{% if fighter_count >= 4 %}{% break %}{% endif %}{% assign fighter_count = fighter_count | plus: 1 %}<li><a href="{{ item.url }}">{{ item.title | escape }}</a></li>{% endfor %}</ul></div>
   </div>
   <dl class="collector-stats">
     <div class="stat stat-value"><dt>Valeur totale</dt><dd>{{ total_value | money }}</dd><span>{{ total_value | divided_by: piece_count | money }} en moyenne par pièce</span></div>

@@ -30,8 +30,27 @@
 img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;border-radius:4px}
 .faction-brief img.emblem{max-width:min(230px,28vw)}
 .battle{margin-block:28px;border:2px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:#141a26}
-.battle canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.battle-stage{position:relative;height:clamp(190px,26vw,330px);overflow:hidden;background:radial-gradient(circle at 50% 62%,#f8d34a 0,#e8622a 14%,#8f1d1d 32%,#141a26 68%)}
+.battle-stage:before{content:'';position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg at 50% 56%,#fff 0 5deg,transparent 0 15deg);opacity:.09;animation:battle-rays 24s linear infinite}
+.battle-stage:after{content:'';position:absolute;inset:auto 0 0;height:9%;background:#0b0e14}
+.fighter{position:absolute;bottom:6%;height:80%;width:auto!important;max-width:none;aspect-ratio:3/4;object-fit:cover;object-position:top;border:3px solid #fff;border-radius:6px;box-shadow:0 12px 18px #0009;z-index:2;animation:3.6s cubic-bezier(.5,0,.3,1) infinite}
+.fighter:nth-of-type(1){left:9%;animation-name:battle-left}
+.fighter:nth-of-type(2){right:9%;animation-name:battle-right}
+.fighter:nth-of-type(3){left:27%;height:62%;z-index:1;animation-name:battle-left;animation-delay:-1.8s}
+.fighter:nth-of-type(4){right:27%;height:62%;z-index:1;animation-name:battle-right;animation-delay:-1.8s}
+.fighter:only-of-type{left:50%;margin-left:-10%;animation-name:battle-solo}
+.laser{position:absolute;top:44%;left:22%;width:56%;height:5px;border-radius:3px;z-index:3;opacity:0;animation:3.6s linear infinite}
+.laser-red{background:linear-gradient(90deg,transparent,#ff4b3a 30%,#fff);box-shadow:0 0 12px #ff4b3a;transform-origin:left;animation-name:battle-laser}
+.laser-blue{top:56%;background:linear-gradient(270deg,transparent,#4aa3ff 30%,#fff);box-shadow:0 0 12px #4aa3ff;transform-origin:right;animation-name:battle-laser;animation-delay:-1.8s}
+.battle-burst{position:absolute;left:50%;top:50%;width:clamp(70px,11vw,150px);aspect-ratio:1;margin:calc(clamp(70px,11vw,150px)/-2) 0 0 calc(clamp(70px,11vw,150px)/-2);z-index:4;background:radial-gradient(circle,#fff 0 22%,#f8d34a 23% 55%,#e8622a 56%);clip-path:polygon(50% 0,61% 28%,90% 12%,74% 40%,100% 50%,74% 60%,90% 88%,61% 72%,50% 100%,39% 72%,10% 88%,26% 60%,0 50%,26% 40%,10% 12%,39% 28%);transform:scale(0);animation:battle-burst 1.8s ease-out -.9s infinite}
+.fighter:only-of-type~.laser,.fighter:only-of-type~.battle-burst{display:none}
+@keyframes battle-rays{to{transform:rotate(360deg)}}
+@keyframes battle-left{0%,30%{transform:translateX(0) rotate(-5deg)}40%{transform:translateX(-8%) rotate(-12deg)}50%{transform:translateX(120%) rotate(9deg) scale(1.06)}58%{transform:translateX(70%) rotate(-6deg)}70%,100%{transform:translateX(0) rotate(-5deg)}}
+@keyframes battle-right{0%,30%{transform:translateX(0) rotate(5deg)}40%{transform:translateX(8%) rotate(12deg)}50%{transform:translateX(-120%) rotate(-9deg) scale(1.06)}58%{transform:translateX(-70%) rotate(6deg)}70%,100%{transform:translateX(0) rotate(5deg)}}
+@keyframes battle-solo{0%,100%{transform:rotate(-3deg)}50%{transform:translateY(-4%) rotate(3deg)}}
+@keyframes battle-laser{0%,8%{opacity:0;transform:scaleX(0)}12%{opacity:1;transform:scaleX(.3)}22%{opacity:1;transform:scaleX(1)}28%,100%{opacity:0;transform:scaleX(1)}}
+@keyframes battle-burst{0%,38%{transform:scale(0) rotate(0)}50%{transform:scale(1.15) rotate(20deg)}62%,100%{transform:scale(0) rotate(40deg)}}
 .battle-caption{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;background:var(--ink);color:var(--cream)}
 .battle-caption .pixel{color:var(--lime)}
 .battle-caption ul{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;margin:0;padding:0;font-size:13px}
-
+@media(max-width:700px){.fighter:nth-of-type(1){left:3%}.fighter:nth-of-type(2){right:3%}.fighter:nth-of-type(3){left:24%}.fighter:nth-of-type(4){right:24%}}
