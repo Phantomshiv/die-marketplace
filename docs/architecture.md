@@ -134,4 +134,4 @@ Deux regroupements distincts existent dans Shopify, tous deux des collections au
 
 Factions reconnues (`CATEGORIES` dans `backend/src/domain.ts`) : G.I. Joe, Cobra, Tiger Force, Python Patrol, Night Force, Dreadnoks, Iron Grenadiers, Slaughter's Marauders, Battleforce 2000, Sky Patrol, Eco-Warriors, Ninja Force, Star Brigade, Oktober Guard, Action Force. « Autre » sert de repli et n'a pas de rayon. `npm run shopify:collections` crée tous les rayons d'avance.
 
-La vue d'ensemble d'une collection de propriétaire (nombre de pièces, valeur totale, rareté, qualité) est calculée par le thème à partir des produits de la collection : seules les figurines publiées y figurent.
+La vue d'ensemble d'une collection de propriétaire (nombre de pièces, valeur totale, rareté, qualité) est calculée par le thème à partir des produits de la collection : seules les figurines actuellement en vente y figurent (publiées et en stock ; une pièce vendue sort de la collection).

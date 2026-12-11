@@ -159,6 +159,7 @@ describe("pipeline", () => {
       title: "Collection de Mathieu",
       tag: "Collectionneur: Mathieu",
       templateSuffix: "collectionneur",
+      inStockOnly: true,
     });
     // Les éléments quittent le dossier de collection, qui reste dans l'Inbox pour les dépôts suivants.
     expect(drive.parentOf(single.id)).toBe(folders.processed);

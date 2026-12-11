@@ -353,6 +353,11 @@ describe("ShopifyCollections", () => {
             relation: "EQUALS",
             condition: "Collectionneur: Mathieu",
           },
+          {
+            column: "VARIANT_INVENTORY",
+            relation: "GREATER_THAN",
+            condition: "0",
+          },
         ],
       },
     });
