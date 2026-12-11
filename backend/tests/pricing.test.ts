@@ -760,6 +760,14 @@ describe("judgeReferenceTitle", () => {
     ).toBe(false);
   });
 
+  it("écarte une annonce qui ne vend que des pièces", () => {
+    for (const suffix of ["PARTS ONLY", "PISTOL ACCESSORY PART", "BODY PART"])
+      expect(
+        judged(`1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE ${suffix}`)
+          ?.type,
+      ).toBe("LOT");
+  });
+
   it("ne prend pas la fiche du personnage pour un second objet", () => {
     for (const suffix of [
       "+ FULL FOIL CARD",

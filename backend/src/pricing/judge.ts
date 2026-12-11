@@ -162,6 +162,13 @@ const NOT_ONE_FIGURE_PHRASES = [
   "3 pack",
   "two pack",
   "no figure",
+  // « missing parts » reste une figurine incomplète ; « parts only » ne vend que des pièces.
+  "parts only",
+  "part only",
+  "body part",
+  "accessory part",
+  "accessory only",
+  "accessories only",
 ];
 
 /** Garde-fou sans LLM : le titre n'annonce ni lot, ni carte seule, ni pièces, ni seconde figurine (« + », « & »). */
