@@ -15,7 +15,7 @@ Toutes les variables sont listées dans [`.env.example`](../.env.example). Le ba
 | SerpApi | `SERPAPI_API_KEY` | serpapi.com > Dashboard |
 | Liens e-mail | `JWT_SECRET`, `PUBLIC_BASE_URL` | `openssl rand -hex 32` ; adresse publique du backend, que le navigateur de l'administrateur doit pouvoir joindre |
 
-Au moins une source de prix est requise (eBay ou SerpApi). Les ventes terminées eBay passent par SerpApi : l'API Browse d'eBay ne renvoie que les annonces actives.
+Au moins une source de prix est requise (eBay ou SerpApi). Ni SerpApi ni l'API Browse d'eBay ne renvoient les ventes terminées : les comparables sont des annonces en cours.
 
 ## Scopes requis
 

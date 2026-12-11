@@ -10,7 +10,7 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Administrateur qui valide | `nizar.chaouch@gmail.com` | `ADMIN_EMAIL` |
 | Validation entre phases | Une PR par phase, fusionnée dès que la CI et la Devin Review sont propres | Sur demande |
 | Metafields | Namespace `custom.*` et 5 états `MINT`, `NEAR_MINT`, `GOOD`, `FAIR`, `POOR`, comme dans le cahier des charges ; champs ajoutés pour la fiche produit (défauts, année, boîte, notice, complet, édition spéciale) | `backend/src/shopify/draftCreator.ts` |
-| Sources de prix | SerpApi (ventes eBay réussies, annonces Etsy / Leboncoin) et API Browse eBay, comme dans le cahier des charges | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
+| Sources de prix | SerpApi (annonces en cours eBay, Etsy, Leboncoin) et API Browse eBay. Écart avec le cahier des charges : SerpApi ne fournit plus les ventes eBay terminées, l'estimation repose donc sur des prix demandés | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
 | Coefficients d'état | `MINT` +20 %, `NEAR_MINT` +10 %, `GOOD` 0 %, `FAIR` -30 %, `POOR` -60 % | `CONDITION_COEFFICIENTS` dans `backend/src/pricing/engine.ts` |
 | Moins de 3 comparables | Pas de brouillon : l'élément part en Erreurs avec un log | `MIN_COMPARABLES` |
 | Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |

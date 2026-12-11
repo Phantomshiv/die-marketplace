@@ -18,7 +18,7 @@ flowchart LR
   end
   subgraph Marche[Sources de prix]
     E[eBay Browse API]
-    X[SerpApi : ventes eBay, Etsy, Leboncoin]
+    X[SerpApi : annonces eBay, Etsy, Leboncoin]
   end
   D --> W
   P --> E
@@ -74,9 +74,9 @@ flowchart LR
 ## Pricing
 
 1. Requête de marché rédigée par le LLM (nom, plateforme, région).
-2. Sources interrogées en parallèle : ventes eBay réussies (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). Une source en panne n'arrête pas les autres.
+2. Sources interrogées en parallèle : annonces eBay en cours (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). SerpApi a retiré son filtre des ventes eBay terminées : aucune source actuelle ne fournit de ventes conclues, les prix sont des prix demandés. Une source en panne n'arrête pas les autres.
 3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
-4. Les ventes réussies priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
+4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
 5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
 6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4.
 7. Les 3 comparables les plus proches de la médiane sont conservés comme références.

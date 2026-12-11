@@ -7,7 +7,7 @@ import type { PipelineDeps, PipelineLogger } from "./pipeline/pipeline.js";
 import { createPricingEngine } from "./pricing/engine.js";
 import {
   EbayBrowseSource,
-  SerpApiEbaySoldSource,
+  SerpApiEbaySource,
   SerpApiShoppingSource,
   type PriceSource,
 } from "./pricing/sources.js";
@@ -48,7 +48,7 @@ function createPriceSources(config: AppConfig): PriceSource[] {
   const marketplaceId = config.EBAY_MARKETPLACE_ID;
   if (config.SERPAPI_API_KEY) {
     sources.push(
-      new SerpApiEbaySoldSource({ apiKey: config.SERPAPI_API_KEY, marketplaceId, currency }),
+      new SerpApiEbaySource({ apiKey: config.SERPAPI_API_KEY, marketplaceId, currency }),
       new SerpApiShoppingSource({ apiKey: config.SERPAPI_API_KEY, currency }),
     );
   }
