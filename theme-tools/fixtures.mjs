@@ -19,7 +19,7 @@ export const products = definitions.map(([handle, title, faction, year, price, g
     id: i + 1, handle, title, vendor: 'Hasbro', published_at: new Date(Date.UTC(2026,11,10,12-i)).toISOString(), type: 'Figurine G.I. Joe', object_type: 'product', url: `/products/${handle}`, price, available, owner,
     tags: [faction, grade, 'Hasbro', `Années ${Math.floor(year / 10) * 10}`, ...(complete ? ['Complet'] : []), ...(owner ? [`Collectionneur: ${owner}`] : [])],
     // Comme sur la boutique : la collection d’un propriétaire ne contient que ses pièces en stock.
-    collections: owner && available ? [{ title: `Collection de ${owner}`, url: `/collections/collection-de-${slug(owner)}`, template_suffix: 'collectionneur' }] : [],
+    collections: [...(owner && available ? [{ title: `Collection de ${owner}`, url: `/collections/collection-de-${slug(owner)}`, template_suffix: 'collectionneur' }] : []), { title: faction, url: `/collections/${slug(faction)}`, template_suffix: '' }],
     description: `<p>Une figurine articulée de la grande époque, prête pour une nouvelle collection.</p><p>${faction}, ${year}. Consultez la fiche d’expertise pour l’état et les accessoires inclus.</p><p><strong>Démonstration :</strong> figurine, état, prix et comparables fictifs. Les images sont des illustrations, pas celles d’un exemplaire à vendre.</p>`,
     featured_image: photo, images: [photo, { ...photo, alt: `${title}, illustration agrandie` }],
     selected_or_first_available_variant: { id: 1001 + i, sku: `DIE-JOE-2612-${String(i + 1).padStart(4, '0')}`, inventory_quantity: available ? 1 : 0 },
