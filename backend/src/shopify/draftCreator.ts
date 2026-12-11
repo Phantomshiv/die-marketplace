@@ -271,11 +271,7 @@ export class ShopifyDraftCreator implements DraftCreator {
   async createDraft(input: DraftInput): Promise<DraftProduct> {
     const { sourceId, listing, analysis, estimate, images } = input;
     const { currency, existing } = await this.findBySource(sourceId);
-    if (existing) {
-      // Rejoué aussi sur un brouillon existant : la création a pu s'arrêter avant cette étape.
-      await this.addToSalesChannel(existing.id);
-      return this.toDraft(existing, false);
-    }
+    if (existing) return this.toDraft(existing, false);
     // Shopify lit le prix dans la devise de la boutique, sans conversion.
     if (currency !== estimate.currency) {
       throw new Error(
@@ -324,7 +320,15 @@ export class ShopifyDraftCreator implements DraftCreator {
     );
     assertNoUserErrors("productSet", data.productSet.userErrors);
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
-    await this.addToSalesChannel(data.productSet.product.id);
-    return this.toDraft(data.productSet.product, true);
+    const draft = this.toDraft(data.productSet.product, true);
+    try {
+      await this.addToSalesChannel(draft.id);
+    } catch (cause) {
+      // Le brouillon existe : échouer ici le laisserait sans e-mail de validation.
+      draft.warning =
+        `Brouillon non rattaché au canal Boutique en ligne (${cause instanceof Error ? cause.message : String(cause)}). ` +
+        "Le bouton Publier de l'e-mail le fera ; activé depuis l'admin, cochez le canal à la main.";
+    }
+    return draft;
   }
 }

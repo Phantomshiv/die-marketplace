@@ -102,6 +102,7 @@ export async function analyzeItem(
     estimate,
     images,
   });
+  if (product.warning) deps.logger?.error(product.warning);
 
   if (deps.collections) {
     const specs = [

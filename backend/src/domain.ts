@@ -89,6 +89,8 @@ export interface DraftProduct {
   adminUrl: string;
   /** Faux si le brouillon existait déjà (reprise après un échec partiel). */
   created: boolean;
+  /** Étape secondaire en échec après la création : le brouillon existe, le pipeline le signale. */
+  warning?: string;
 }
 
 export interface ListingContent {

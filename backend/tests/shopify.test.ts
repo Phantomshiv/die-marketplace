@@ -170,6 +170,15 @@ describe("ShopifyDraftCreator", () => {
     });
   });
 
+  it("garde le brouillon et signale l'échec quand le rattachement au canal échoue", async () => {
+    const { client, fetchImpl } = fakeShopify({
+      Publish: { publishablePublish: { userErrors: [{ message: "Canal indisponible" }] } },
+    });
+    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
+    expect(draft.created).toBe(true);
+    expect(draft.warning).toContain("Canal indisponible");
+  });
+
   it("retrouve le brouillon du même dépôt Drive au lieu de le dupliquer", async () => {
     const { client, operations, fetchImpl } = fakeShopify({
       FindBySource: {
@@ -182,7 +191,8 @@ describe("ShopifyDraftCreator", () => {
     const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
 
     expect(draft).toMatchObject({ id: "gid://shopify/Product/7", created: false });
-    expect(operations.map((o) => o.name)).toEqual(["FindBySource", "Publications", "Publish"]);
+    // Un produit existant n'est pas remis sur le canal : il a pu en être retiré volontairement.
+    expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
     expect(operations[0]?.variables).toEqual({ query: 'tag:"drive-drive123"' });
   });
 
