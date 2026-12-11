@@ -37,6 +37,7 @@ npm run dev               # http://localhost:3000/healthz
 
 - [Architecture](docs/architecture.md)
 - [Variables d'environnement et accès à fournir](docs/configuration.md)
+- [Plan de croissance](docs/growth-plan.md)
 
 ## Avancement
 
