@@ -3,6 +3,7 @@ import { buildListing } from "../src/listing/listing.js";
 import { computeEstimate } from "../src/pricing/engine.js";
 import { ShopifyClient, ShopifyGraphqlError } from "../src/shopify/client.js";
 import { buildMetafields, ShopifyDraftCreator } from "../src/shopify/draftCreator.js";
+import { ShopifyProductPublisher } from "../src/shopify/publisher.js";
 import { SAMPLE_ANALYSIS, sampleComparables } from "../src/testing/fakes.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -225,5 +226,55 @@ describe("buildMetafields", () => {
     };
     expect(comps.median).toBe(67.5);
     expect(comps.references).toHaveLength(3);
+  });
+});
+
+describe("ShopifyProductPublisher", () => {
+  const product = { id: "gid://shopify/Product/42", title: "Game Boy", onlineStoreUrl: null };
+  function graphql(publications: { id: string; catalog: { title: string } | null }[]) {
+    const operations: { name: string; variables: Record<string, unknown> | undefined }[] = [];
+    const responses: Record<string, unknown> = {
+      Publications: { publications: { nodes: publications } },
+      Publish: { publishablePublish: { userErrors: [] } },
+      SetStatus: {
+        productUpdate: { product: { ...product, status: "ACTIVE" }, userErrors: [] },
+      },
+    };
+    return {
+      operations,
+      shopify: {
+        storeDomain: "boutique-test.myshopify.com",
+        async query<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+          const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? "";
+          operations.push({ name, variables });
+          return responses[name] as T;
+        },
+      },
+    };
+  }
+
+  it("publie sur la Boutique en ligne puis passe le produit en ACTIVE", async () => {
+    const { shopify, operations } = graphql([
+      { id: "gid://shopify/Publication/1", catalog: { title: "Point of Sale" } },
+      { id: "gid://shopify/Publication/2", catalog: { title: "Online Store" } },
+    ]);
+    const summary = await new ShopifyProductPublisher(shopify).publish(product.id);
+
+    expect(summary.status).toBe("ACTIVE");
+    expect(operations.map((op) => op.name)).toEqual(["Publications", "Publish", "SetStatus"]);
+    expect(operations[1]?.variables).toEqual({
+      id: product.id,
+      input: [{ publicationId: "gid://shopify/Publication/2" }],
+    });
+  });
+
+  it("ne publie pas sur un autre canal quand la Boutique en ligne est absente", async () => {
+    const { shopify, operations } = graphql([
+      { id: "gid://shopify/Publication/1", catalog: { title: "Point of Sale" } },
+    ]);
+    await expect(new ShopifyProductPublisher(shopify).publish(product.id)).rejects.toThrow(
+      "SHOPIFY_PUBLICATION_ID",
+    );
+    expect(operations.map((op) => op.name)).toEqual(["Publications"]);
   });
 });

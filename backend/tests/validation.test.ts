@@ -240,7 +240,7 @@ describe("endpoints d'action", () => {
     const { publisher, app, path } = setup();
     const page = await app.inject({ method: "GET", url: path("publish") });
     expect(page.statusCode).toBe(200);
-    expect(page.body).toContain('<form method="post"');
+    expect(page.body).toContain('<form method="post" action="?token=');
     expect(page.headers["cache-control"]).toBe("no-store");
     expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
 
