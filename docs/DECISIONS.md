@@ -21,6 +21,7 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (tag `drive-<id>` sur le produit) | - |
 | Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |
 | Modèle LLM par défaut | `gpt-4o` (OpenAI), `claude-sonnet-4-5` (Anthropic) ou `gemini-3.5-flash` (Gemini) | `LLM_MODEL` |
+| Personnage du bandeau | À la création de la fiche, Gemini redessine le personnage de la première photo sur fond uni ; le fond est rendu transparent et l'image est rangée dans le metafield `custom.hero`. Un échec ne bloque pas la fiche : le thème montre alors la photo. Actif dès que `GEMINI_API_KEY` est renseignée, quel que soit `LLM_PROVIDER` | `HERO_IMAGE_MODEL`, `backend/src/hero/artist.ts` |
 | Fournisseur Vision | Gemini accepté en plus d'OpenAI et Anthropic, avec une clé AI Studio ou une clé Vertex AI en mode express | `LLM_PROVIDER`, `GEMINI_ENDPOINT` |
 | Liens de l'e-mail | Publier et rejeter ouvrent une page de confirmation ; l'action part au clic sur le bouton. Les messageries et antivirus ouvrent les liens d'un e-mail pour les analyser, un lien qui publie dès son ouverture publierait sans vous | `backend/src/validation/routes.ts` |
 | Usage unique des liens | Pas de liste de jetons consommés (pas de base) : le statut Shopify fait foi, un lien ne fait plus rien dès que le produit n'est plus un brouillon | - |

@@ -2,6 +2,7 @@ import type { AppConfig } from "./config.js";
 import { GoogleDriveClient } from "./drive/googleDrive.js";
 import { resolveFolders } from "./drive/watcher.js";
 import { GoogleAuth } from "./google/auth.js";
+import { GeminiHeroArtist } from "./hero/artist.js";
 import { GmailMailer } from "./mail/gmail.js";
 import type { PipelineDeps, PipelineLogger } from "./pipeline/pipeline.js";
 import { createPricingEngine } from "./pricing/engine.js";
@@ -17,6 +18,7 @@ import {
 import { ShopifyClient } from "./shopify/client.js";
 import { ShopifyCollections } from "./shopify/collections.js";
 import { ShopifyDraftCreator } from "./shopify/draftCreator.js";
+import { ShopifyHeroStore } from "./shopify/hero.js";
 import { ShopifyProductPublisher } from "./shopify/publisher.js";
 import { ValidationService } from "./validation/service.js";
 import {
@@ -134,6 +136,18 @@ export function createServices(config: AppConfig): Services {
         collections: new ShopifyCollections(shopify, {
           publicationId: config.SHOPIFY_PUBLICATION_ID,
         }),
+        ...(config.GEMINI_API_KEY && config.HERO_IMAGE_MODEL !== "off"
+          ? {
+              hero: {
+                artist: new GeminiHeroArtist({
+                  apiKey: config.GEMINI_API_KEY,
+                  model: config.HERO_IMAGE_MODEL,
+                  endpoint: config.GEMINI_ENDPOINT,
+                }),
+                store: new ShopifyHeroStore(shopify),
+              },
+            }
+          : {}),
         logger,
         onDraftCreated: (result, images) =>
           validation.notifyDraft(result, images),

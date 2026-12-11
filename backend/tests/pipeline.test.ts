@@ -205,4 +205,30 @@ describe("pipeline", () => {
     const log = (await drive.listChildren(item.id)).find((f) => f.name === "erreur.txt");
     expect(log && drive.readText(log.id)).toContain("dossier « Collection - Mathieu »");
   });
+
+  it("attache le personnage détouré à la fiche créée, sans bloquer la fiche s'il échoue", async () => {
+    const hero = { filename: "personnage.png", mimeType: "image/png", data: png };
+    const attach = vi.fn(async () => undefined);
+    const ok = await setup({ hero: { artist: { draw: async () => hero }, store: { attach } } });
+    ok.drive.addFile("duke.jpg", "image/jpeg", ok.inbox.id, png);
+    await runOnce(ok.deps);
+    expect(attach).toHaveBeenCalledWith(ok.drafts.drafts[0]?.product.id, hero, expect.any(String));
+
+    const error = vi.fn();
+    const failing = await setup({
+      hero: {
+        artist: {
+          draw: async () => {
+            throw new Error("quota image dépassé");
+          },
+        },
+        store: { attach },
+      },
+      logger: { info: () => undefined, error },
+    });
+    failing.drive.addFile("duke.jpg", "image/jpeg", failing.inbox.id, png);
+    const [outcome] = await runOnce(failing.deps);
+    expect(outcome?.status).toBe("processed");
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("quota image dépassé"));
+  });
 });
