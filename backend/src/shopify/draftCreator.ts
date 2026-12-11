@@ -223,9 +223,7 @@ export class ShopifyDraftCreator implements DraftCreator {
    * Un brouillon déjà créé pour ce dépôt est retrouvé par son tag au lieu d'être dupliqué. Le SKU
    * ne convient pas : une nouvelle analyse peut changer l'état ou l'année, donc le SKU.
    */
-  private async findBySource(
-    sourceId: string,
-  ): Promise<{
+  private async findBySource(sourceId: string): Promise<{
     currency: string;
     existing: { id: string; handle: string } | undefined;
   }> {

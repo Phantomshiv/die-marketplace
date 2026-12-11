@@ -191,6 +191,7 @@ const NOT_ONE_FIGURE_PHRASES = [
 ];
 
 const VEHICLE_LOT = words("lot lots bundle");
+const WHOLE_VEHICLE = words("vehicle vehicule playset");
 const NOT_ONE_VEHICLE_PHRASES = [
   "box only",
   "vehicle part",
@@ -221,6 +222,10 @@ export function sellsOneVehicle(title: string): boolean {
   const flat = ` ${found.join(" ")} `;
   return (
     !found.some((word) => VEHICLE_LOT.has(word)) &&
+    // « cannon only », « hull only » : une pièce seule. « vehicle only » : le véhicule entier, sans pilote.
+    !found.some(
+      (word, i) => word === "only" && !WHOLE_VEHICLE.has(found[i - 1] ?? ""),
+    ) &&
     // « no figure » : un véhicule vendu sans son pilote reste un véhicule entier.
     ![...NOT_ONE_FIGURE_PHRASES, ...NOT_ONE_VEHICLE_PHRASES].some(
       (phrase) => phrase !== "no figure" && flat.includes(` ${phrase} `),

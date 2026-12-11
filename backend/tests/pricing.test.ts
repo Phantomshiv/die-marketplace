@@ -1072,6 +1072,17 @@ describe("véhicules et playsets", () => {
       judged("1989 VINTAGE ARAH NIGHT STORM MISSILE VEHICLE PART LOOSE")?.type,
     ).toBe("LOT");
     expect(
+      judged("1989 VINTAGE ARAH NIGHT STORM CANNON ONLY BOXED")?.type,
+    ).toBe("LOT");
+    expect(
+      judged("1985 VINTAGE ARAH U.S.S. FLAGG HULL ONLY LOOSE 100% COMPLETE")
+        ?.type,
+    ).toBe("LOT");
+    expect(
+      judged("1989 VINTAGE ARAH NIGHT STORM VEHICLE ONLY LOOSE 100% COMPLETE")
+        ?.type,
+    ).toBe("VEHICULE");
+    expect(
       judgeReferenceTitle(
         SNAKE_EYES,
         "1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE 100% COMPLETE",
