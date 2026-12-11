@@ -103,7 +103,9 @@
 <section class="collector-overview wrap" aria-labelledby="collector-title">
   <nav class="breadcrumbs" aria-label="Fil d’Ariane"><a href="{{ routes.root_url }}">Accueil</a><span aria-hidden="true">/</span><a href="{{ routes.collections_url }}">Collections</a><span aria-hidden="true">/</span><span>{{ collection.title | escape }}</span></nav>
   <div class="collector-head"><div class="collector-avatar" aria-hidden="true">{{ owner_name | slice: 0 | upcase | escape }}</div><div><p class="eyebrow purple">{% render 'icon', name: 'users' %} COLLECTION D’UN PASSIONNÉ</p><h1 id="collector-title">{{ collection.title | escape }}</h1><p class="collector-sub">{% if filtered %}Vue d’ensemble de la sélection filtrée.{% else %}Vue d’ensemble des figurines de {{ owner_name | escape }} actuellement en vente.{% endif %}</p></div></div>
-  {% if piece_count > 0 %}
+  {% comment %} La grille et cette section partagent le paramètre `page` : au-delà de la page 1, les chiffres seraient faux. {% endcomment %}
+  {% if current_page > 1 %}<p class="collector-note"><a class="text-link" href="{{ collection.url }}">Voir la vue d’ensemble de la collection</a></p>
+  {% elsif piece_count > 0 %}
   <dl class="collector-stats">
     <div class="stat stat-value"><dt>Valeur totale</dt><dd>{{ total_value | money }}</dd><span>{{ total_value | divided_by: piece_count | money }} en moyenne par pièce</span></div>
     <div class="stat"><dt>Figurines</dt><dd>{{ piece_count }}</dd><span>{{ complete_count }} complète{% unless complete_count == 1 %}s{% endunless %} avec accessoires</span></div>
