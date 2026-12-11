@@ -90,5 +90,5 @@ app.get("/", async (_request, reply) => {
   return reply.type("text/html; charset=utf-8").send(html);
 });
 
-await app.listen({ port: PORT, host: "0.0.0.0" });
+await app.listen({ port: PORT, host: process.env.HOST ?? "127.0.0.1" });
 console.log(`Aperçu de l'e-mail de validation : http://localhost:${PORT}/`);
