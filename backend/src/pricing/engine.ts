@@ -72,9 +72,18 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** Une annonce eBay revient sous des adresses différentes selon la source : son numéro fait foi. */
+function listingKey(url: string): string {
+  const ebayItem = /ebay\.[a-z.]+\/itm\/(?:[^/?#]+\/)?(\d+)/i.exec(url)?.[1];
+  return ebayItem ? `ebay:${ebayItem}` : url;
+}
+
 function dedupe(comparables: Comparable[]): Comparable[] {
   const seen = new Set<string>();
-  return comparables.filter((c) => !seen.has(c.url) && Boolean(seen.add(c.url)));
+  return comparables.filter((c) => {
+    const key = listingKey(c.url);
+    return !seen.has(key) && Boolean(seen.add(key));
+  });
 }
 
 export function computeEstimate(

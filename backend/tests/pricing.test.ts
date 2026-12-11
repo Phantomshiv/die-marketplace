@@ -112,6 +112,18 @@ describe("createPricingEngine", () => {
     await expect(allBroken.estimate("Pokémon Rouge", "GOOD")).rejects.toThrow("panne");
   });
 
+  it("compte une seule fois une annonce eBay vue par deux sources", async () => {
+    const source = new FakePriceSource([
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/111?_skw=pokemon" }),
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/pokemon-rouge/111" }),
+      comparable(70, { kind: "active", url: "https://www.ebay.fr/itm/222" }),
+    ]);
+    const engine = createPricingEngine({ sources: [source], currency: "EUR" });
+    await expect(engine.estimate("Pokémon Rouge Game Boy", "GOOD")).rejects.toBeInstanceOf(
+      NoComparablesError,
+    );
+  });
+
   it("ignore les enchères en cours des annonces eBay de SerpApi", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
       new Response(
