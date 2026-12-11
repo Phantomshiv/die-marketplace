@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { OpenAiVisionClient } from "../src/vision/client.js";
+import {
+  GeminiVisionClient,
+  OpenAiVisionClient,
+} from "../src/vision/client.js";
 import { parseVisionResponse, VisionParseError } from "../src/vision/prompt.js";
 import { SAMPLE_ANALYSIS } from "../src/testing/fakes.js";
 
@@ -65,5 +68,39 @@ describe("OpenAiVisionClient", () => {
     expect(body.messages[1]?.content[1]?.image_url?.url).toBe(
       `data:image/png;base64,${image.data.toString("base64")}`,
     );
+  });
+});
+
+describe("GeminiVisionClient", () => {
+  it("envoie les images en inlineData et lit le texte de la réponse", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            { content: { parts: [{ text: JSON.stringify(SAMPLE_ANALYSIS) }] } },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const client = new GeminiVisionClient({ apiKey: "cle-de-test", fetchImpl });
+
+    await expect(client.analyze([image])).resolves.toEqual(SAMPLE_ANALYSIS);
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+    );
+    expect((init?.headers as Record<string, string>)["x-goog-api-key"]).toBe(
+      "cle-de-test",
+    );
+    const body = JSON.parse(String(init?.body)) as {
+      contents: {
+        parts: { inlineData?: { mimeType: string; data: string } }[];
+      }[];
+    };
+    expect(body.contents[0]?.parts[0]?.inlineData).toEqual({
+      mimeType: "image/png",
+      data: image.data.toString("base64"),
+    });
   });
 });

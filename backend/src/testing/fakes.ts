@@ -1,6 +1,17 @@
-import type { Comparable, DraftProduct, ProductImage, VisionAnalysis } from "../domain.js";
+import type {
+  Comparable,
+  DraftProduct,
+  ProductImage,
+  VisionAnalysis,
+} from "../domain.js";
+import type { EmailMessage, Mailer } from "../mail/gmail.js";
 import type { PriceSource } from "../pricing/sources.js";
 import type { DraftCreator, DraftInput } from "../shopify/draftCreator.js";
+import type {
+  ProductPublisher,
+  ProductStatus,
+  ProductSummary,
+} from "../shopify/publisher.js";
 import type { VisionClient } from "../vision/client.js";
 
 export const SAMPLE_ANALYSIS: VisionAnalysis = {
@@ -75,7 +86,7 @@ export class FakePriceSource implements PriceSource {
   }
 }
 
-/** Boutique simulée : garde les brouillons en mémoire et dédoublonne par SKU comme la vraie. */
+/** Boutique simulée : garde les brouillons en mémoire et dédoublonne par dépôt Drive comme la vraie. */
 export class FakeDraftCreator implements DraftCreator {
   readonly drafts: (DraftInput & { product: DraftProduct })[] = [];
 
@@ -94,5 +105,63 @@ export class FakeDraftCreator implements DraftCreator {
     };
     this.drafts.push({ ...input, product });
     return product;
+  }
+}
+
+export class FakeMailer implements Mailer {
+  readonly sent: EmailMessage[] = [];
+
+  constructor(private readonly failure?: Error) {}
+
+  async send(message: EmailMessage): Promise<void> {
+    if (this.failure) throw this.failure;
+    this.sent.push(message);
+  }
+}
+
+/** Publication simulée : suit le statut des produits en mémoire. */
+export class FakePublisher implements ProductPublisher {
+  readonly products = new Map<string, ProductSummary>();
+
+  add(
+    id: string,
+    title: string,
+    status: ProductStatus = "DRAFT",
+  ): ProductSummary {
+    const product: ProductSummary = {
+      id,
+      title,
+      status,
+      adminUrl: `https://admin.shopify.com/store/simulation/products/${id.split("/").pop() ?? ""}`,
+      storefrontUrl: undefined,
+    };
+    this.products.set(id, product);
+    return product;
+  }
+
+  async find(productId: string): Promise<ProductSummary | undefined> {
+    return this.products.get(productId);
+  }
+
+  private update(
+    productId: string,
+    changes: Partial<ProductSummary>,
+  ): ProductSummary {
+    const product = this.products.get(productId);
+    if (!product) throw new Error("Produit introuvable.");
+    const updated = { ...product, ...changes };
+    this.products.set(productId, updated);
+    return updated;
+  }
+
+  async publish(productId: string): Promise<ProductSummary> {
+    return this.update(productId, {
+      status: "ACTIVE",
+      storefrontUrl: `https://simulation.example/products/${productId.split("/").pop() ?? ""}`,
+    });
+  }
+
+  async archive(productId: string): Promise<ProductSummary> {
+    return this.update(productId, { status: "ARCHIVED" });
   }
 }

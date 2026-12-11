@@ -99,4 +99,22 @@ describe("pipeline", () => {
     expect(drafts.drafts).toHaveLength(1);
     expect(onDraftCreated).toHaveBeenCalledTimes(1);
   });
+
+  it("indique où valider le brouillon quand l'e-mail ne part pas", async () => {
+    const { drive, inbox, folders, drafts, deps } = await setup({
+      onDraftCreated: async () => {
+        throw new Error("Gmail a répondu 500");
+      },
+    });
+    const file = drive.addFile("gameboy.png", "image/png", inbox.id, png);
+
+    const [outcome] = await runOnce(deps);
+
+    expect(drafts.drafts).toHaveLength(1);
+    expect(outcome?.status).toBe("failed");
+    if (outcome?.status !== "failed") return;
+    expect(outcome.error.message).toContain("E-mail de validation non envoyé");
+    expect(outcome.error.message).toContain(drafts.drafts[0]?.product.adminUrl);
+    expect(drive.parentOf(file.id)).not.toBe(folders.inbox);
+  });
 });

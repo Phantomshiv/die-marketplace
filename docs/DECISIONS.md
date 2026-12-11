@@ -16,4 +16,10 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |
 | Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (tag `drive-<id>` sur le produit) | - |
 | Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |
-| Modèle LLM par défaut | `gpt-4o` (OpenAI) ou `claude-sonnet-4-5` (Anthropic) | `LLM_MODEL` |
+| Modèle LLM par défaut | `gpt-4o` (OpenAI), `claude-sonnet-4-5` (Anthropic) ou `gemini-3.5-flash` (Gemini) | `LLM_MODEL` |
+| Fournisseur Vision | Gemini accepté en plus d'OpenAI et Anthropic, avec une clé AI Studio ou une clé Vertex AI en mode express | `LLM_PROVIDER`, `GEMINI_ENDPOINT` |
+| Liens de l'e-mail | Publier et rejeter ouvrent une page de confirmation ; l'action part au clic sur le bouton. Les messageries et antivirus ouvrent les liens d'un e-mail pour les analyser, un lien qui publie dès son ouverture publierait sans vous | `backend/src/validation/routes.ts` |
+| Usage unique des liens | Pas de liste de jetons consommés (pas de base) : le statut Shopify fait foi, un lien ne fait plus rien dès que le produit n'est plus un brouillon | - |
+| Rejet | Le brouillon est archivé dans Shopify (`ARCHIVED`), pas supprimé ; les photos restent dans `Marketplace_Traites` | `archive` dans `backend/src/shopify/publisher.ts` |
+| Publication | Le produit est publié sur le canal « Boutique en ligne » puis passé en `ACTIVE` | `SHOPIFY_PUBLICATION_ID` |
+| Durée des liens | 72 h | `JWT_TTL_HOURS` |

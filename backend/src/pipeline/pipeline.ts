@@ -1,4 +1,4 @@
-import type { PipelineResult } from "../domain.js";
+import type { PipelineResult, ProductImage } from "../domain.js";
 import {
   archiveFailed,
   archiveProcessed,
@@ -27,8 +27,11 @@ export interface PipelineDeps {
   pricing: PricingEngine;
   drafts: DraftCreator;
   logger?: PipelineLogger;
-  /** Appelé après création du brouillon (e-mail de validation, phase 3). */
-  onDraftCreated?: (result: PipelineResult) => Promise<void>;
+  /** Appelé après création du brouillon : envoi de l'e-mail de validation. */
+  onDraftCreated?: (
+    result: PipelineResult,
+    images: ProductImage[],
+  ) => Promise<void>;
   now?: () => Date;
 }
 
@@ -89,7 +92,16 @@ export async function analyzeItem(
   const result = { itemId: item.id, itemName: item.name, analysis, estimate, listing, product };
   if (product.created && deps.onDraftCreated) {
     onStep("notification");
-    await deps.onDraftCreated(result);
+    try {
+      await deps.onDraftCreated(result, images);
+    } catch (cause) {
+      // Redéposer l'élément retrouverait le brouillon sans renvoyer d'e-mail : le log dit où valider.
+      throw new Error(
+        `E-mail de validation non envoyé (${toError(cause).message}). Le brouillon existe déjà : ` +
+          `validez-le directement dans l'admin Shopify, ${product.adminUrl}`,
+        { cause },
+      );
+    }
   }
   return result;
 }

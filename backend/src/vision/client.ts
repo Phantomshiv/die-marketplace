@@ -121,3 +121,64 @@ export class AnthropicVisionClient extends LlmVisionClient {
       .join("");
   }
 }
+
+export interface GeminiVisionOptions extends LlmVisionOptions {
+  /** `ai-studio` : clé Google AI Studio. `vertex` : clé Vertex AI (mode express). */
+  endpoint?: "ai-studio" | "vertex" | undefined;
+}
+
+const GEMINI_BASE_URLS = {
+  "ai-studio": "https://generativelanguage.googleapis.com/v1beta/models",
+  vertex: "https://aiplatform.googleapis.com/v1/publishers/google/models",
+} as const;
+
+export class GeminiVisionClient extends LlmVisionClient {
+  static readonly DEFAULT_MODEL = "gemini-3.5-flash";
+
+  constructor(private readonly options: GeminiVisionOptions) {
+    super();
+  }
+
+  protected async complete(images: ProductImage[]): Promise<string> {
+    const { apiKey, model, fetchImpl, endpoint = "ai-studio" } = this.options;
+    const name = encodeURIComponent(model ?? GeminiVisionClient.DEFAULT_MODEL);
+    const body = await requestJson<{
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    }>(
+      `${GEMINI_BASE_URLS[endpoint]}/${name}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: VISION_SYSTEM_PROMPT }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                ...images.map((image) => ({
+                  inlineData: {
+                    mimeType: image.mimeType,
+                    data: image.data.toString("base64"),
+                  },
+                })),
+                { text: VISION_USER_PROMPT },
+              ],
+            },
+          ],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      },
+      {
+        service: "Gemini",
+        timeoutMs: LLM_TIMEOUT_MS,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      },
+    );
+    return (body.candidates?.[0]?.content?.parts ?? [])
+      .map((part) => part.text ?? "")
+      .join("");
+  }
+}
