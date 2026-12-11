@@ -14,6 +14,7 @@ const engine = new Liquid({ root: join(theme, 'snippets'), extname: '.liquid', s
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (s) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
 engine.registerFilter('asset_url', (value) => `/assets/${value}`);
 engine.registerFilter('stylesheet_tag', (value) => `<link rel="stylesheet" href="${escape(value)}">`);
+engine.registerFilter('preload_tag', (value) => `<link rel="preload" href="${escape(value)}" as="font" type="font/ttf" crossorigin="anonymous">`);
 engine.registerFilter('image_url', (value) => value?.src || value || '');
 engine.registerFilter('image_tag', (src, ...options) => {
   const attributes = Object.fromEntries(options.filter(Array.isArray));
@@ -35,7 +36,7 @@ async function section(type, id, options, context) {
   const blocks = (options.block_order || Object.keys(options.blocks || {})).map((key) => ({ id: key, ...options.blocks[key], shopify_attributes: '' }));
   source = source.replace(/{% schema %}[\s\S]*?{% endschema %}/g, '').replace(/{% (?:endpaginate|paginate [^%]+) %}/g, '');
   source = source.replace(/{% form '([^']+)'[^%]*%}/g, (_, type) => `<form method="post" action="${type === 'product' ? '/cart/add' : '/contact'}" class="${type === 'product' ? 'product-form' : 'contact-form'}">`).replace(/{% endform %}/g, '</form>');
-  return `<div id="shopify-section-${id}" class="shopify-section">${await engine.parseAndRender(source, { ...context, section: { id, settings, blocks } })}</div>`;
+  return `<div id="shopify-section-${id}" class="shopify-section">${await engine.parseAndRender(source, { ...context, section: { id, settings, blocks } }, { globals: context })}</div>`;
 }
 const sortOptions = [{ value:'created-descending',name:'Les nouveautés' },{ value:'price-ascending',name:'Prix croissant' },{ value:'price-descending',name:'Prix décroissant' },{ value:'title-ascending',name:'Nom, A–Z' }];
 const categories = { consoles: 'Consoles & accessoires', 'jeux-video': 'Jeux vidéo', 'pop-culture': 'Pop culture', objets: 'Objets de collection', all: 'Toute la collection' };
@@ -132,7 +133,7 @@ export const server = createServer(async (req, res) => {
     let layout=await readFile(join(theme,'layout/theme.liquid'),'utf8');
     for (const name of ['header','footer']) layout=layout.replace(`{% section '${name}' %}`,await section(name,name,{},context));
     layout=layout.replace('<body ',`<body `);
-    const html=await engine.parseAndRender(layout,{...context,content_for_layout:content});
+    const html=await engine.parseAndRender(layout,{...context,content_for_layout:content},{globals:context});
     return send(code,html.replace(/(<body[^>]*>)/,`$1${notice}`));
   } catch (error) { console.error(error); send(500,'Erreur de prévisualisation. Consultez le terminal.','text/plain'); }
 });

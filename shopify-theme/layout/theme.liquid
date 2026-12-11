@@ -9,7 +9,7 @@
     <link rel="canonical" href="{{ canonical_url }}">
     {% render 'social-meta' %}
     <link rel="icon" type="image/svg+xml" href="{{ 'sprite.svg' | asset_url }}">
-    <link rel="preload" href="{{ 'dm-sans.ttf' | asset_url }}" as="font" type="font/ttf" crossorigin>
+    {{ 'dm-sans.ttf' | asset_url | preload_tag: as: 'font', type: 'font/ttf', crossorigin: 'anonymous' }}
     {{ 'theme.css' | asset_url | stylesheet_tag }}
     <style>:root { --purple: {{ settings.color_primary }}; --cream: {{ settings.color_background }}; --lime: {{ settings.color_accent }}; }</style>
     {{ content_for_header }}

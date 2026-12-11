@@ -41,4 +41,4 @@
 </section>
 <dialog id="image-zoom" class="image-zoom" aria-label="Photo agrandie"><button class="icon-button" type="button" data-close-dialog aria-label="Fermer la photo">{% render 'icon', name: 'close' %}</button><img src="{{ product.featured_image | image_url: width: 2000 }}" width="1600" height="1600" alt="{{ product.featured_image.alt | escape }}" loading="lazy"></dialog>
 {% render 'product-jsonld', product: product, grade: grade_upper %}
-{% schema %}{"name":"Fiche produit et expertise","settings":[]}{% endschema %}
+{% schema %}{"name":"Produit et expertise","settings":[]}{% endschema %}
