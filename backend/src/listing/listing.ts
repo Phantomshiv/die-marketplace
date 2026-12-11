@@ -1,3 +1,4 @@
+import { ownerTag } from "../shopify/collections.js";
 import type { Condition, ListingContent, PriceEstimate, VisionAnalysis } from "../domain.js";
 
 export const CONDITION_LABELS: Record<Condition, string> = {
@@ -7,6 +8,8 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   FAIR: "État moyen",
   POOR: "Pour pièces",
 };
+
+export const PRODUCT_TYPE = "Figurine G.I. Joe";
 
 export function escapeHtml(text: string): string {
   return text
@@ -59,6 +62,7 @@ export function buildListing(
   analysis: VisionAnalysis,
   estimate: PriceEstimate,
   sku: string,
+  owner?: string,
 ): ListingContent {
   const tags = [
     analysis.categorie,
@@ -69,13 +73,15 @@ export function buildListing(
       : [`Années ${Math.floor(analysis.annee_estimee / 10) * 10}`]),
     ...(analysis.edition_speciale ? ["Édition spéciale"] : []),
     ...(analysis.accessoires.complet ? ["Complet"] : []),
+    ...(owner ? [ownerTag(owner)] : []),
   ];
   return {
     sku,
     title: analysis.titre_seo,
     descriptionHtml: buildDescriptionHtml(analysis, estimate),
-    vendor: analysis.marque_licence || "Inconnu",
-    productType: analysis.categorie,
+    vendor: analysis.marque_licence || "Hasbro",
+    productType: PRODUCT_TYPE,
     tags: [...new Set(tags)],
+    ...(owner ? { owner } : {}),
   };
 }

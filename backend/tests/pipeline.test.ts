@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { resolveFolders } from "../src/drive/watcher.js";
 import { runOnce, type PipelineDeps } from "../src/pipeline/pipeline.js";
 import { createPricingEngine } from "../src/pricing/engine.js";
-import { FakeDraftCreator, FakePriceSource, FakeVision } from "../src/testing/fakes.js";
+import {
+  FakeDraftCreator,
+  FakePriceSource,
+  FakeVision,
+  SAMPLE_ANALYSIS,
+} from "../src/testing/fakes.js";
 import { MemoryDrive } from "../src/testing/memoryDrive.js";
 
 const png = Buffer.from("png");
@@ -38,9 +43,9 @@ describe("pipeline", () => {
     expect(vision.calls[0]).toHaveLength(2);
     expect(drafts.drafts).toHaveLength(1);
     const draft = drafts.drafts[0];
-    expect(draft?.listing.sku).toMatch(/^JV-1996-PKMNVRSNRG-NM-[0-9A-Z]{4}$/);
+    expect(draft?.listing.sku).toMatch(/^JOE-1985-SNKEYESV2-NM-[0-9A-Z]{4}$/);
     expect(draft?.listing.descriptionHtml).toContain("Transparence sur l'état");
-    expect(draft?.listing.descriptionHtml).toContain("Légère usure de l&#39;étiquette");
+    expect(draft?.listing.descriptionHtml).toContain("Légère usure de la peinture");
     expect(draft?.estimate.suggestedPrice).toBe(74);
     expect(draft?.images).toHaveLength(2);
     expect(drive.parentOf(item.id)).toBe(folders.processed);
@@ -116,5 +121,68 @@ describe("pipeline", () => {
     expect(outcome.error.message).toContain("E-mail de validation non envoyé");
     expect(outcome.error.message).toContain(drafts.drafts[0]?.product.adminUrl);
     expect(drive.parentOf(file.id)).not.toBe(folders.inbox);
+  });
+
+  it("rattache les figurines d'un dossier « Collection - Nom » à leur propriétaire", async () => {
+    const ensure = vi.fn(async () => undefined);
+    const { drive, inbox, folders, drafts, deps } = await setup({
+      collections: { ensure },
+    });
+    const mathieu = await drive.createFolder("Collection - Mathieu", inbox.id);
+    const single = drive.addFile(
+      "snake-eyes.jpg",
+      "image/jpeg",
+      mathieu.id,
+      png,
+    );
+    const multi = await drive.createFolder("storm-shadow", mathieu.id);
+    drive.addFile("face.jpg", "image/jpeg", multi.id, png);
+    drive.addFile("hors-collection.jpg", "image/jpeg", inbox.id, png);
+
+    const outcomes = await runOnce(deps);
+
+    expect(outcomes.map((o) => o.status)).toEqual([
+      "processed",
+      "processed",
+      "processed",
+    ]);
+    const owners = drafts.drafts.map((draft) => draft.listing.owner);
+    expect(owners.filter((owner) => owner === "Mathieu")).toHaveLength(2);
+    expect(owners.filter((owner) => owner === undefined)).toHaveLength(1);
+    const owned = drafts.drafts.find(
+      (draft) => draft.listing.owner === "Mathieu",
+    );
+    expect(owned?.listing.tags).toContain("Collectionneur: Mathieu");
+    expect(owned?.listing.tags).toContain("G.I. Joe");
+    expect(ensure).toHaveBeenCalledWith({ title: "G.I. Joe", tag: "G.I. Joe" });
+    expect(ensure).toHaveBeenCalledWith({
+      title: "Collection de Mathieu",
+      tag: "Collectionneur: Mathieu",
+      templateSuffix: "collectionneur",
+    });
+    // Les éléments quittent le dossier de collection, qui reste dans l'Inbox pour les dépôts suivants.
+    expect(drive.parentOf(single.id)).toBe(folders.processed);
+    expect(drive.parentOf(multi.id)).toBe(folders.processed);
+    expect(drive.parentOf(mathieu.id)).toBe(inbox.id);
+    expect(await runOnce(deps)).toEqual([]);
+  });
+
+  it("refuse un objet qui n'est pas une figurine G.I. Joe", async () => {
+    const vision = new FakeVision({
+      ...SAMPLE_ANALYSIS,
+      est_figurine_gi_joe: false,
+      nom_objet: "Game Boy",
+    });
+    const { drive, inbox, folders, drafts, deps } = await setup({ vision });
+    const file = drive.addFile("game-boy.jpg", "image/jpeg", inbox.id, png);
+
+    const [outcome] = await runOnce(deps);
+
+    expect(outcome?.status).toBe("failed");
+    expect(outcome?.status === "failed" && outcome.error.message).toContain(
+      "n'est pas une figurine G.I. Joe",
+    );
+    expect(drafts.drafts).toHaveLength(0);
+    expect(drive.parentOf(file.id)).toBe(folders.errors);
   });
 });

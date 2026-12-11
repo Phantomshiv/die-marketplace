@@ -12,7 +12,7 @@ import { FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
 
 function comparable(price: number, overrides: Partial<Comparable> = {}): Comparable {
   return {
-    title: "Pokémon Rouge Game Boy boîte",
+    title: "GI Joe Snake Eyes 1985 complet",
     price,
     currency: "EUR",
     url: `https://exemple.test/${price}-${overrides.kind ?? "sold"}`,
@@ -35,7 +35,7 @@ describe("removeOutliers", () => {
 
 describe("filterRelevant", () => {
   it("écarte les annonces sans rapport avec la requête", () => {
-    const kept = filterRelevant("Pokémon Rouge Game Boy", [
+    const kept = filterRelevant("GI Joe Snake Eyes 1985", [
       comparable(60),
       comparable(9, { title: "Coque iPhone Pikachu" }),
     ]);
@@ -92,7 +92,7 @@ describe("computeEstimate", () => {
 describe("createPricingEngine", () => {
   it("privilégie les ventes réussies quand elles sont assez nombreuses", async () => {
     const engine = createPricingEngine({ sources: [new FakePriceSource()], currency: "EUR" });
-    const estimate = await engine.estimate("Pokémon Rouge Game Boy boîte", "NEAR_MINT");
+    const estimate = await engine.estimate("GI Joe Snake Eyes 1985 complet", "NEAR_MINT");
     expect(estimate).toMatchObject({ low: 58, median: 67.5, high: 79, sampleSize: 6 });
     expect(estimate.suggestedPrice).toBe(74);
     expect(estimate.references).toHaveLength(3);
@@ -106,7 +106,7 @@ describe("createPricingEngine", () => {
       comparable(80, { kind: "active" }),
     ]);
     const engine = createPricingEngine({ sources: [source], currency: "EUR" });
-    expect((await engine.estimate("Pokémon Rouge", "GOOD")).sampleSize).toBe(3);
+    expect((await engine.estimate("GI Joe Snake Eyes", "GOOD")).sampleSize).toBe(3);
   });
 
   it("échoue quand il y a moins de 3 comparables", async () => {
@@ -114,7 +114,7 @@ describe("createPricingEngine", () => {
       sources: [new FakePriceSource(sampleComparables().slice(0, 2))],
       currency: "EUR",
     });
-    await expect(engine.estimate("Pokémon Rouge", "GOOD")).rejects.toThrow(NoComparablesError);
+    await expect(engine.estimate("GI Joe Snake Eyes", "GOOD")).rejects.toThrow(NoComparablesError);
   });
 
   it("continue quand une source est en panne, échoue quand toutes le sont", async () => {
@@ -125,11 +125,11 @@ describe("createPricingEngine", () => {
       currency: "EUR",
       onSourceError: (source) => errors.push(source),
     });
-    await expect(engine.estimate("Pokémon Rouge Game Boy boîte", "GOOD")).resolves.toBeDefined();
+    await expect(engine.estimate("GI Joe Snake Eyes 1985 complet", "GOOD")).resolves.toBeDefined();
     expect(errors).toHaveLength(1);
 
     const allBroken = createPricingEngine({ sources: [broken], currency: "EUR" });
-    await expect(allBroken.estimate("Pokémon Rouge", "GOOD")).rejects.toThrow("panne");
+    await expect(allBroken.estimate("GI Joe Snake Eyes", "GOOD")).rejects.toThrow("panne");
   });
 
   it("compte une seule fois une annonce eBay vue par deux sources", async () => {
@@ -139,7 +139,7 @@ describe("createPricingEngine", () => {
       comparable(70, { kind: "active", url: "https://www.ebay.fr/itm/222" }),
     ]);
     const engine = createPricingEngine({ sources: [source], currency: "EUR" });
-    await expect(engine.estimate("Pokémon Rouge Game Boy", "GOOD")).rejects.toBeInstanceOf(
+    await expect(engine.estimate("GI Joe Snake Eyes 1985", "GOOD")).rejects.toBeInstanceOf(
       NoComparablesError,
     );
   });

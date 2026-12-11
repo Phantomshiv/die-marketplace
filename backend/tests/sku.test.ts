@@ -14,7 +14,7 @@ describe("nameCode", () => {
 
 describe("generateSku", () => {
   const input = {
-    category: "Jeux vidéo",
+    category: "Cobra",
     year: 1996,
     name: "Pokémon Red",
     condition: "NEAR_MINT",
@@ -22,7 +22,7 @@ describe("generateSku", () => {
   } as const;
 
   it("suit le format [CAT]-[ANNEE]-[CODE_NOM]-[ETAT]-[ID]", () => {
-    expect(generateSku(input)).toMatch(/^JV-1996-PKMNRED-NM-[0-9A-Z]{4}$/);
+    expect(generateSku(input)).toMatch(/^COB-1996-PKMNRED-NM-[0-9A-Z]{4}$/);
   });
 
   it("est déterministe pour une même source et distinct entre deux sources", () => {
@@ -31,6 +31,6 @@ describe("generateSku", () => {
   });
 
   it("utilise 0000 quand l'année est inconnue", () => {
-    expect(generateSku({ ...input, year: null })).toMatch(/^JV-0000-/);
+    expect(generateSku({ ...input, year: null })).toMatch(/^COB-0000-/);
   });
 });

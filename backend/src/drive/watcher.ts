@@ -17,12 +17,25 @@ export class UnsupportedImagesError extends Error {
   }
 }
 
-/** Un produit à traiter : un sous-dossier de l'Inbox ou une image seule à sa racine. */
+/**
+ * Un produit à traiter : un sous-dossier ou une image seule, à la racine de l'Inbox ou dans un
+ * dossier de collection.
+ */
 export interface InboxItem {
   id: string;
   name: string;
   kind: "folder" | "file";
   images: DriveFile[];
+  /** Dossier Drive qui contient l'élément : l'Inbox ou un dossier de collection. */
+  parentId: string;
+  /** Propriétaire, quand l'élément vient d'un dossier « Collection - Nom ». */
+  owner?: string;
+}
+
+/** « Collection - Mathieu » -> « Mathieu ». Un tel dossier regroupe les figurines d'un propriétaire. */
+export function collectionOwner(folderName: string): string | undefined {
+  const owner = /^collection\s*[-–—:]\s*(.+)$/i.exec(folderName.trim())?.[1]?.trim();
+  return owner ? owner.replace(/\s+/g, " ") : undefined;
 }
 
 export interface DriveFolders {
@@ -76,21 +89,31 @@ export async function listInboxItems(
   const { settleMs = 0, now = Date.now } = options;
   const settled = (file: DriveFile): boolean => now() - Date.parse(file.modifiedTime) >= settleMs;
 
-  const items: InboxItem[] = [];
-  for (const entry of await drive.listChildren(folders.inbox)) {
-    if (entry.id === folders.processed || entry.id === folders.errors) continue;
-    if (isFolder(entry)) {
-      if (entry.name === PROCESSED_FOLDER_NAME || entry.name === ERRORS_FOLDER_NAME) continue;
-      const children = await drive.listChildren(entry.id);
-      const images = children.filter(isImage);
-      // Un dossier vide est sans doute en cours de dépôt : on attend qu'il contienne une image.
-      if (images.length === 0 || ![entry, ...children].every(settled)) continue;
-      items.push({ id: entry.id, name: entry.name, kind: "folder", images });
-    } else if (isImage(entry) && settled(entry)) {
-      items.push({ id: entry.id, name: entry.name, kind: "file", images: [entry] });
+  const collect = async (parentId: string, owner?: string): Promise<InboxItem[]> => {
+    const items: InboxItem[] = [];
+    const base = { parentId, ...(owner ? { owner } : {}) };
+    for (const entry of await drive.listChildren(parentId)) {
+      if (entry.id === folders.processed || entry.id === folders.errors) continue;
+      if (isFolder(entry)) {
+        if (entry.name === PROCESSED_FOLDER_NAME || entry.name === ERRORS_FOLDER_NAME) continue;
+        const entryOwner = owner ? undefined : collectionOwner(entry.name);
+        if (entryOwner) {
+          // Le dossier de collection reste en place : seuls ses éléments sont traités et archivés.
+          items.push(...(await collect(entry.id, entryOwner)));
+          continue;
+        }
+        const children = await drive.listChildren(entry.id);
+        const images = children.filter(isImage);
+        // Un dossier vide est sans doute en cours de dépôt : on attend qu'il contienne une image.
+        if (images.length === 0 || ![entry, ...children].every(settled)) continue;
+        items.push({ id: entry.id, name: entry.name, kind: "folder", images, ...base });
+      } else if (isImage(entry) && settled(entry)) {
+        items.push({ id: entry.id, name: entry.name, kind: "file", images: [entry], ...base });
+      }
     }
-  }
-  return items;
+    return items;
+  };
+  return collect(folders.inbox);
 }
 
 export async function downloadImages(drive: DriveClient, item: InboxItem): Promise<ProductImage[]> {
@@ -112,7 +135,7 @@ export async function archiveProcessed(
   folders: DriveFolders,
   item: InboxItem,
 ): Promise<void> {
-  await drive.move(item.id, folders.inbox, folders.processed);
+  await drive.move(item.id, item.parentId, folders.processed);
 }
 
 /** Déplace l'élément vers Erreurs et y dépose un fichier `.txt` décrivant l'échec. */
@@ -122,7 +145,7 @@ export async function archiveFailed(
   item: InboxItem,
   log: string,
 ): Promise<void> {
-  await drive.move(item.id, folders.inbox, folders.errors);
+  await drive.move(item.id, item.parentId, folders.errors);
   if (item.kind === "folder") {
     await drive.createTextFile("erreur.txt", log, item.id);
   } else {

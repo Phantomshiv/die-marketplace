@@ -53,7 +53,7 @@ const PUBLICATIONS = /* GraphQL */ `
   }
 `;
 
-const PUBLISH = /* GraphQL */ `
+export const PUBLISH = /* GraphQL */ `
   mutation Publish($id: ID!, $input: [PublicationInput!]!) {
     publishablePublish(id: $id, input: $input) {
       userErrors {
@@ -92,6 +92,23 @@ export interface ShopifyPublisherOptions {
 
 const ONLINE_STORE = /online store|boutique en ligne/i;
 
+export async function findOnlineStorePublicationId(shopify: ShopifyGraphql): Promise<string> {
+  const data = await shopify.query<{
+    publications: {
+      nodes: { id: string; catalog: { title: string } | null }[];
+    };
+  }>(PUBLICATIONS);
+  const match = data.publications.nodes.find((node) =>
+    ONLINE_STORE.test(node.catalog?.title ?? ""),
+  );
+  if (!match) {
+    throw new Error(
+      "Canal « Boutique en ligne » introuvable : renseignez SHOPIFY_PUBLICATION_ID.",
+    );
+  }
+  return match.id;
+}
+
 export class ShopifyProductPublisher implements ProductPublisher {
   private publicationId: string | undefined;
 
@@ -123,23 +140,7 @@ export class ShopifyProductPublisher implements ProductPublisher {
   }
 
   private async resolvePublicationId(): Promise<string> {
-    if (!this.publicationId) {
-      const data = await this.shopify.query<{
-        publications: {
-          nodes: { id: string; catalog: { title: string } | null }[];
-        };
-      }>(PUBLICATIONS);
-      const { nodes } = data.publications;
-      const match = nodes.find((node) =>
-        ONLINE_STORE.test(node.catalog?.title ?? ""),
-      );
-      if (!match) {
-        throw new Error(
-          "Canal « Boutique en ligne » introuvable : renseignez SHOPIFY_PUBLICATION_ID.",
-        );
-      }
-      this.publicationId = match.id;
-    }
+    this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
     return this.publicationId;
   }
 

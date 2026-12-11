@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:pipeline": "tsx scripts/test-pipeline.ts",
     "google:auth": "tsx scripts/google-auth.ts",
+    "shopify:collections": "tsx scripts/shopify-collections.ts",
     "preview": "tsx scripts/preview.ts"
   },
   "dependencies": {

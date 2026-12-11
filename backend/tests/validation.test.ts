@@ -28,7 +28,7 @@ const estimate = computeEstimate(
 const listing = buildListing(
   SAMPLE_ANALYSIS,
   estimate,
-  "JV-1996-PKMNVRSNRG-NM-0A42",
+  "JOE-1985-SNKEYESV2-NM-0A42",
 );
 const image = {
   filename: "face.png",
@@ -137,10 +137,10 @@ describe("e-mail de validation", () => {
     expect(email.subject).toContain(listing.title);
     expect(email.html).toContain('src="cid:photo-principale"');
     expect(email.inlineImages).toHaveLength(1);
-    expect(email.html).toContain("Pokémon Version Rouge");
+    expect(email.html).toContain("Snake Eyes (v2)");
     expect(email.html).toContain("NEAR_MINT");
     expect(email.html).toContain("92 %");
-    expect(email.html).toContain("Légère usure de l&#39;étiquette");
+    expect(email.html).toContain("Légère usure de la peinture");
     expect(email.html).toContain("74,00");
     for (const reference of estimate.references)
       expect(email.html).toContain(reference.url);

@@ -15,25 +15,26 @@ import type {
 import type { VisionClient } from "../vision/client.js";
 
 export const SAMPLE_ANALYSIS: VisionAnalysis = {
-  nom_objet: "Pokémon Version Rouge",
-  categorie: "Jeux vidéo",
-  marque_licence: "Nintendo",
-  annee_estimee: 1996,
+  est_figurine_gi_joe: true,
+  nom_objet: "Snake Eyes (v2)",
+  categorie: "G.I. Joe",
+  marque_licence: "Hasbro",
+  annee_estimee: 1985,
   edition_speciale: false,
   etat: "NEAR_MINT",
-  defauts_detectes: ["Légère usure de l'étiquette dans le coin supérieur droit"],
-  accessoires: { boite: true, notice: true, complet: true },
+  defauts_detectes: ["Légère usure de la peinture sur la visière"],
+  accessoires: { boite: false, notice: true, complet: true },
   score_confiance: 92,
   score_rarete: 64,
-  titre_seo: "Pokémon Version Rouge Game Boy complet en boîte (1996)",
+  titre_seo: "G.I. Joe Snake Eyes v2 1985 Hasbro complet avec Timber",
   description:
-    "La cartouche qui a lancé la Pokémania, dans sa boîte d'origine.\n\nUn classique de la Game Boy, testé et prêt à reprendre la route de Bourg Palette.",
-  requete_marche: "Pokémon Rouge Game Boy boîte",
+    "Le commando ninja le plus recherché de la gamme, dans sa version de 1985.\n\nComplet avec Timber, son sabre, son Uzi et son sac à dos.",
+  requete_marche: "GI Joe Snake Eyes 1985 complet",
 };
 
 export function sampleComparables(): Comparable[] {
   const sold = [58, 62, 65, 70, 74, 79, 420].map((price, index) => ({
-    title: `Pokémon Version Rouge Game Boy en boîte lot ${index + 1}`,
+    title: `GI Joe Snake Eyes v2 1985 complet lot ${index + 1}`,
     price,
     currency: "EUR",
     url: `https://www.ebay.fr/itm/10000${index}`,
@@ -43,15 +44,15 @@ export function sampleComparables(): Comparable[] {
   return [
     ...sold,
     {
-      title: "Pokémon Rouge Game Boy boîte et notice",
+      title: "GI Joe Snake Eyes 1985 complet avec fiche",
       price: 89,
       currency: "EUR",
-      url: "https://www.leboncoin.fr/ad/jeux_video/200001",
+      url: "https://www.leboncoin.fr/ad/jeux_jouets/200001",
       source: "Leboncoin",
       kind: "active",
     },
     {
-      title: "Coque iPhone Pikachu",
+      title: "Tasse GI Joe Cobra Commander",
       price: 9,
       currency: "EUR",
       url: "https://www.etsy.com/listing/300001",

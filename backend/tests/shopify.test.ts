@@ -2,13 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { buildListing } from "../src/listing/listing.js";
 import { computeEstimate } from "../src/pricing/engine.js";
 import { ShopifyClient, ShopifyGraphqlError } from "../src/shopify/client.js";
+import {
+  allFactionCollections,
+  factionCollection,
+  ownerCollection,
+  ShopifyCollections,
+} from "../src/shopify/collections.js";
 import { buildMetafields, ShopifyDraftCreator } from "../src/shopify/draftCreator.js";
 import { ShopifyProductPublisher } from "../src/shopify/publisher.js";
 import { SAMPLE_ANALYSIS, sampleComparables } from "../src/testing/fakes.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const estimate = computeEstimate(sampleComparables().slice(0, 6), "NEAR_MINT", "EUR");
-const listing = buildListing(SAMPLE_ANALYSIS, estimate, "JV-1996-PKMNVRSNRG-NM-0A42");
+const listing = buildListing(SAMPLE_ANALYSIS, estimate, "JOE-1985-SNKEYESV2-NM-0A42");
 const image = { filename: "face.png", mimeType: "image/png", data: Buffer.from("png") };
 
 /** Faux serveur Shopify : répond selon le nom de l'opération GraphQL. */
@@ -219,7 +225,7 @@ describe("buildMetafields", () => {
     expect(byKey.condition?.value).toBe("NEAR_MINT");
     expect(byKey.rarity_score?.value).toBe("64");
     expect(byKey.ai_confidence?.value).toBe("92");
-    expect(byKey.year?.value).toBe("1996");
+    expect(byKey.year?.value).toBe("1985");
     const comps = JSON.parse(byKey.market_comps?.value ?? "{}") as {
       median: number;
       references: { url: string }[];
@@ -276,5 +282,90 @@ describe("ShopifyProductPublisher", () => {
       "SHOPIFY_PUBLICATION_ID",
     );
     expect(operations.map((op) => op.name)).toEqual(["Publications"]);
+  });
+});
+
+describe("ShopifyCollections", () => {
+  function fakeGraphql(existing: string[]) {
+    const operations: { name: string; variables: Record<string, unknown> }[] =
+      [];
+    const shopify = {
+      storeDomain: "boutique.myshopify.com",
+      async query<T>(
+        query: string,
+        variables: Record<string, unknown> = {},
+      ): Promise<T> {
+        const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? "";
+        operations.push({ name, variables });
+        const responses: Record<string, unknown> = {
+          FindCollection: {
+            collections: {
+              nodes: existing.map((title) => ({ id: title, title })),
+            },
+          },
+          CreateCollection: {
+            collectionCreate: {
+              collection: { id: "gid://shopify/Collection/1" },
+              userErrors: [],
+            },
+          },
+          Publications: {
+            publications: {
+              nodes: [
+                {
+                  id: "gid://shopify/Publication/9",
+                  catalog: { title: "Online Store" },
+                },
+              ],
+            },
+          },
+          Publish: { publishablePublish: { userErrors: [] } },
+        };
+        return responses[name] as T;
+      },
+    };
+    return { shopify, operations };
+  }
+
+  it("crée et publie la collection automatique d'un propriétaire, une seule fois", async () => {
+    const { shopify, operations } = fakeGraphql([
+      "Collection de Mathieu et Léa",
+    ]);
+    const collections = new ShopifyCollections(shopify);
+
+    await collections.ensure(ownerCollection("Mathieu"));
+    await collections.ensure(ownerCollection("Mathieu"));
+
+    expect(operations.map((op) => op.name)).toEqual([
+      "FindCollection",
+      "CreateCollection",
+      "Publications",
+      "Publish",
+    ]);
+    expect(operations[1]?.variables.input).toEqual({
+      title: "Collection de Mathieu",
+      templateSuffix: "collectionneur",
+      ruleSet: {
+        appliedDisjunctively: false,
+        rules: [
+          {
+            column: "TAG",
+            relation: "EQUALS",
+            condition: "Collectionneur: Mathieu",
+          },
+        ],
+      },
+    });
+  });
+
+  it("ne recrée pas une collection existante et n'ouvre pas de rayon « Autre »", async () => {
+    const { shopify, operations } = fakeGraphql(["Cobra"]);
+    await new ShopifyCollections(shopify).ensure({
+      title: "Cobra",
+      tag: "Cobra",
+    });
+    expect(operations.map((op) => op.name)).toEqual(["FindCollection"]);
+    expect(factionCollection("Autre")).toBeUndefined();
+    expect(allFactionCollections()).toHaveLength(15);
   });
 });

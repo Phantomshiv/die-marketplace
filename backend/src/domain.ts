@@ -3,14 +3,23 @@ import { z } from "zod";
 export const CONDITIONS = ["MINT", "NEAR_MINT", "GOOD", "FAIR", "POOR"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
+/** Factions et sous-équipes de l'univers G.I. Joe : une collection Shopify par entrée. */
 export const CATEGORIES = [
-  "Jeux vidéo",
-  "Consoles",
-  "Jouets",
-  "Vinyles",
-  "Cartes",
-  "Livres & BD",
-  "Figurines",
+  "G.I. Joe",
+  "Cobra",
+  "Tiger Force",
+  "Python Patrol",
+  "Night Force",
+  "Dreadnoks",
+  "Iron Grenadiers",
+  "Slaughter's Marauders",
+  "Battleforce 2000",
+  "Sky Patrol",
+  "Eco-Warriors",
+  "Ninja Force",
+  "Star Brigade",
+  "Oktober Guard",
+  "Action Force",
   "Autre",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -19,6 +28,8 @@ const percent = z.coerce.number().min(0).max(100).transform(Math.round);
 
 /** Sortie structurée attendue du LLM Vision. */
 export const visionAnalysisSchema = z.object({
+  /** La boutique ne vend que des figurines G.I. Joe : tout autre objet est refusé. */
+  est_figurine_gi_joe: z.boolean(),
   nom_objet: z.string().trim().min(1),
   categorie: z.enum(CATEGORIES).catch("Autre"),
   marque_licence: z.string().trim().default(""),
@@ -87,11 +98,15 @@ export interface ListingContent {
   vendor: string;
   productType: string;
   tags: string[];
+  /** Propriétaire de la figurine, quand elle fait partie d'une collection. */
+  owner?: string;
 }
 
 export interface PipelineResult {
   itemId: string;
   itemName: string;
+  /** Propriétaire de la collection dont la figurine fait partie. */
+  owner?: string;
   analysis: VisionAnalysis;
   estimate: PriceEstimate;
   listing: ListingContent;

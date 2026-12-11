@@ -27,6 +27,7 @@ export const METAFIELD_NAMESPACE = "custom";
 export function buildMetafields(
   analysis: VisionAnalysis,
   estimate: PriceEstimate,
+  owner?: string,
 ): { namespace: string; key: string; type: string; value: string }[] {
   const field = (key: string, type: string, value: string) => ({
     namespace: METAFIELD_NAMESPACE,
@@ -37,6 +38,8 @@ export function buildMetafields(
   const { accessoires } = analysis;
   return [
     field("condition", "single_line_text_field", analysis.etat),
+    field("faction", "single_line_text_field", analysis.categorie),
+    ...(owner ? [field("owner", "single_line_text_field", owner)] : []),
     field("rarity_score", "number_integer", String(analysis.score_rarete)),
     field("ai_confidence", "number_integer", String(analysis.score_confiance)),
     field(
@@ -276,7 +279,7 @@ export class ShopifyDraftCreator implements DraftCreator {
           vendor: listing.vendor,
           productType: listing.productType,
           tags: [...listing.tags, sourceTag(sourceId)],
-          metafields: buildMetafields(analysis, estimate),
+          metafields: buildMetafields(analysis, estimate, listing.owner),
           files: sources.map((originalSource, index) => ({
             originalSource,
             contentType: "IMAGE",

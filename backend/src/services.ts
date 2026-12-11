@@ -12,6 +12,7 @@ import {
   type PriceSource,
 } from "./pricing/sources.js";
 import { ShopifyClient } from "./shopify/client.js";
+import { ShopifyCollections } from "./shopify/collections.js";
 import { ShopifyDraftCreator } from "./shopify/draftCreator.js";
 import { ShopifyProductPublisher } from "./shopify/publisher.js";
 import { ValidationService } from "./validation/service.js";
@@ -121,6 +122,9 @@ export function createServices(config: AppConfig): Services {
         }),
         drafts: new ShopifyDraftCreator(shopify, {
           locationId: config.SHOPIFY_LOCATION_ID,
+        }),
+        collections: new ShopifyCollections(shopify, {
+          publicationId: config.SHOPIFY_PUBLICATION_ID,
         }),
         logger,
         onDraftCreated: (result, images) =>
