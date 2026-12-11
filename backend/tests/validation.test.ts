@@ -222,6 +222,20 @@ describe("endpoints d'action", () => {
     await app.close();
   });
 
+  it("n'écrit pas le jeton dans les logs de requête", async () => {
+    const { service: validation, path } = setup();
+    const lines: string[] = [];
+    const app = buildApp({
+      validation,
+      logLevel: "info",
+      logStream: { write: (line: string) => lines.push(line) },
+    });
+    await app.inject({ method: "GET", url: path("publish") });
+    expect(lines.join("")).toContain("/actions/publish");
+    expect(lines.join("")).not.toContain("token=");
+    await app.close();
+  });
+
   it("le GET demande confirmation sans rien modifier, le POST publie", async () => {
     const { publisher, app, path } = setup();
     const page = await app.inject({ method: "GET", url: path("publish") });
