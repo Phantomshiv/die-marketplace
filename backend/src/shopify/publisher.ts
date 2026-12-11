@@ -130,9 +130,9 @@ export class ShopifyProductPublisher implements ProductPublisher {
         };
       }>(PUBLICATIONS);
       const { nodes } = data.publications;
-      const match =
-        nodes.find((node) => ONLINE_STORE.test(node.catalog?.title ?? "")) ??
-        (nodes.length === 1 ? nodes[0] : undefined);
+      const match = nodes.find((node) =>
+        ONLINE_STORE.test(node.catalog?.title ?? ""),
+      );
       if (!match) {
         throw new Error(
           "Canal « Boutique en ligne » introuvable : renseignez SHOPIFY_PUBLICATION_ID.",
