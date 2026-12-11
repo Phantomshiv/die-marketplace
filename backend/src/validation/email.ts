@@ -54,8 +54,13 @@ export function buildValidationEmail(
   const { currency } = estimate;
   const price = (amount: number) => formatPrice(amount, currency);
   const suggested = estimate.suggestedPrice === null ? undefined : price(estimate.suggestedPrice);
+  const reference = estimate.reference
+    ? ` ; référence onestopjoeshop.com : ${price(estimate.reference.median)} sur ${estimate.reference.count} prix` +
+      (estimate.reference.usedAlone ? ", seule retenue (places de marché absentes ou trop éloignées)" : "")
+    : " ; aucun prix de référence onestopjoeshop.com";
   const market =
     `${estimate.sampleSize} comparable(s) valide(s) : même figurine, même version, même conditionnement` +
+    reference +
     `${estimate.rejectedCount > 0 ? ` ; ${estimate.rejectedCount} annonce(s) écartée(s)` : ""}`;
   const lowConfidence =
     `Faible confiance : ${estimate.implausible ?? "trop peu d'annonces de la même figurine dans le même conditionnement."} ` +

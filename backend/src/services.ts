@@ -9,6 +9,8 @@ import { LlmComparableJudge } from "./pricing/judge.js";
 import {
   EbayBrowseSource,
   SerpApiEbaySource,
+  EcbExchangeRates,
+  OneStopJoeShopSource,
   SerpApiShoppingSource,
   type PriceSource,
 } from "./pricing/sources.js";
@@ -65,6 +67,7 @@ function createPriceSources(config: AppConfig): PriceSource[] {
       }),
     );
   }
+  sources.push(new OneStopJoeShopSource({ currency, rates: new EcbExchangeRates() }));
   return sources;
 }
 

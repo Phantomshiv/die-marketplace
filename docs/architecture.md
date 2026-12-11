@@ -88,7 +88,7 @@ Chaque brouillon porte un tag `drive-<identifiant Drive du dépôt>`. Avant de c
 
 La création du produit n'est jamais rejouée après un timeout ou une erreur serveur de Shopify (elle a pu aboutir) : l'élément part en Erreurs et le redéposer retrouve le brouillon par son tag.
 
-Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite.
+Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite. Seule exception : onestopjoeshop.com, en dollars, converti au cours BCE du jour (frankfurter.dev) ; si le cours est indisponible, cette source est ignorée et les autres continuent.
 
 Chaque produit est une pièce unique : stock suivi, quantité 1, survente interdite.
 

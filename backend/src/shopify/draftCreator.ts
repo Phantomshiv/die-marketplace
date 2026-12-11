@@ -56,15 +56,17 @@ export function buildMetafields(
         condition_coefficient: estimate.conditionCoefficient,
         asking_price_discount: estimate.askingPriceDiscount,
         confidence: estimate.confidence,
+        reference: estimate.reference ?? null,
         sample_size: estimate.sampleSize,
         rejected_count: estimate.rejectedCount,
         estimated_at: new Date().toISOString().slice(0, 10),
-        references: estimate.references.map(({ title, price, url, source, kind }) => ({
+        references: estimate.references.map(({ title, price, url, source, kind, reference }) => ({
           title,
           price,
           url,
           source,
           kind,
+          reference: reference ?? false,
         })),
       }),
     ),

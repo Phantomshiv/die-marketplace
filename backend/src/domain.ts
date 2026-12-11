@@ -75,6 +75,8 @@ export interface Comparable {
   url: string;
   source: string;
   kind: ComparableKind;
+  /** Prix d'un marchand spécialisé validé par Nizar : pèse plus qu'une annonce de place de marché. */
+  reference?: boolean;
 }
 
 /** Ce qu'un comparable doit être pour compter : la même figurine, dans le même conditionnement. */
@@ -102,6 +104,8 @@ export interface PriceEstimate {
   suggestedPrice: number | null;
   /** Renseigné quand le prix est retiré pour incohérence : la raison, à montrer au valideur. */
   implausible?: string;
+  /** Prix de référence (marchand spécialisé) de la même figurine, quand il en existe. */
+  reference?: { median: number; count: number; usedAlone: boolean };
   /** Nombre de comparables valides retenus. */
   sampleSize: number;
   /** Annonces écartées : autre personnage, autre version, autre conditionnement, pièce, véhicule, lot. */

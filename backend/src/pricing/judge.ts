@@ -68,12 +68,14 @@ export function isOriginal(target: PricingTarget, title: string): boolean {
 
 /**
  * Garde-fou sans LLM : le titre confirme l'édition par l'année ou le numéro de version, et ne cite
- * aucune autre année. La sous-équipe seule ne suffit pas ; sans année ni version connues, rien ne passe.
+ * ni autre année ni autre numéro de version. La sous-équipe seule ne suffit pas ; sans année ni version connues, rien ne passe.
  */
 export function confirmsEdition(target: PricingTarget, title: string): boolean {
   const found = tokens(title);
   const years = found.filter((word) => /^(19[6-9]\d|20[0-4]\d)$/.test(word));
   if (target.year !== null && years.some((year) => year !== String(target.year))) return false;
+  const versions = found.filter((word) => /^v\d{1,2}$/.test(word));
+  if (target.version !== null && versions.some((version) => version !== `v${target.version}`)) return false;
   return (
     (target.year !== null && years.includes(String(target.year))) ||
     (target.version !== null && found.includes(`v${target.version}`))
@@ -94,6 +96,32 @@ export function provesSealed(title: string): boolean {
 }
 
 /** Une seule figurine d'origine, du même personnage et de la même édition, quel que soit le conditionnement. */
+/**
+ * Tri sans LLM des titres du marchand de référence, tous de la forme
+ * « 1985 VINTAGE ARAH G.I. JOE SNAKE EYES W/ TIMBER V2 NINJA COMMANDO LOOSE 100% COMPLETE » :
+ * la source ne renvoie que des figurines, le numéro de version et le conditionnement sont dans le titre.
+ * Sans conditionnement lisible, l'annonce est écartée.
+ */
+export function judgeReferenceTitle(target: PricingTarget, title: string): Judgement | undefined {
+  const found = tokens(title);
+  const flat = ` ${found.join(" ")} `;
+  const packaging: Packaging | undefined = found.includes("loose")
+    ? "LOOSE"
+    : provesSealed(title)
+      ? "SCELLE"
+      : found.some((word) => word === "cib" || word === "boxed")
+        ? "BOITE"
+        : undefined;
+  if (!packaging) return undefined;
+  return {
+    type: "FIGURINE",
+    samePersonnage: true,
+    sameVersion: target.version === null || found.includes(`v${target.version}`),
+    packaging,
+    damaged: packaging === "LOOSE" && !flat.includes(" 100 complete "),
+  };
+}
+
 export function isSameFigure(target: PricingTarget, comparable: Comparable, judgement: Judgement): boolean {
   return (
     namesCharacter(target.character, comparable.title) &&

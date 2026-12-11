@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Comparable, PricingTarget } from "../src/domain.js";
-import { computeEstimate, createPricingEngine, removeOutliers } from "../src/pricing/engine.js";
+import { combineEstimate, computeEstimate, createPricingEngine, removeOutliers } from "../src/pricing/engine.js";
 import {
   isValidComparable,
+  judgeReferenceTitle,
   judgeUserPrompt,
   LlmComparableJudge,
   namesCharacter,
   parseJudgeResponse,
   type Judgement,
 } from "../src/pricing/judge.js";
-import { SerpApiEbaySource } from "../src/pricing/sources.js";
+import { EcbExchangeRates, OneStopJoeShopSource, SerpApiEbaySource } from "../src/pricing/sources.js";
 import { FakeJudge, FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
 
 function comparable(price: number, overrides: Partial<Comparable> = {}): Comparable {
@@ -118,6 +119,7 @@ describe("isValidComparable", () => {
     expect(sealed("GI Joe Snake Eyes 1985 MOC opened blister")).toBe(false);
     expect(sealed("GI Joe Snake Eyes 1985 MOC unopened")).toBe(true);
     expect(sealed("GI Joe Snake Eyes 1985 MOC never opened")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 MOC, blister jamais ouvert")).toBe(true);
     expect(sealed("GI Joe Snake Eyes 1985 carte jamais ouverte")).toBe(true);
   });
 
@@ -131,6 +133,11 @@ describe("isValidComparable", () => {
     const modern = { ...SNAKE_EYES, year: 2023, version: null };
     expect(valid(modern, {}, "GI Joe Classified Snake Eyes 2023")).toBe(true);
     expect(valid(modern, {}, "GI Joe Classified Snake Eyes 2023 custom")).toBe(false);
+  });
+
+  it("écarte un autre numéro de version même si l'année correspond", () => {
+    expect(valid(DUSTY_MOC, { packaging: "SCELLE" }, "GI Joe Dusty v1 Hasbro 1988 MOC")).toBe(false);
+    expect(valid(DUSTY_MOC, { packaging: "SCELLE" }, "GI Joe Dusty v2 Hasbro 1988 MOC")).toBe(true);
   });
 
   it("exige l'année ou le numéro de version dans le titre, sans autre année", () => {
@@ -408,5 +415,122 @@ describe("createPricingEngine", () => {
     const comparables = await source.search("game boy");
     expect(comparables.map((c) => [c.price, c.kind])).toEqual([[90, "active"]]);
     expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain("show_only");
+  });
+});
+
+describe("combineEstimate", () => {
+  const listing = (price: number, reference = false): Comparable => ({
+    title: "GI Joe Dusty v2 1988",
+    price,
+    currency: "EUR",
+    url: `https://example.com/${reference ? "ref" : "ebay"}/${price}`,
+    source: reference ? "onestopjoeshop.com" : "eBay",
+    kind: "active",
+    ...(reference ? { reference: true } : {}),
+  });
+
+  it("pondère la référence aux deux tiers quand le marché concorde", () => {
+    const estimate = combineEstimate([listing(60, true), listing(80, true)], [90, 100, 110].map((p) => listing(p)), "GOOD", "EUR");
+    expect(estimate.median).toBe(80);
+    // Décote de 10 % sur la seule part des places de marché : (2 × 70 + 100 × 0,9) / 3.
+    expect(estimate.suggestedPrice).toBe(77);
+    expect(estimate.reference).toEqual({ median: 70, count: 2, usedAlone: false });
+    expect(estimate.sampleSize).toBe(5);
+  });
+
+  it("ne garde que la référence quand le marché s'en écarte du simple au double", () => {
+    const estimate = combineEstimate([listing(60, true), listing(80, true)], [12.9, 13.95, 14.95].map((p) => listing(p)), "GOOD", "EUR");
+    expect(estimate.suggestedPrice).toBe(70);
+    expect(estimate.askingPriceDiscount).toBe(0);
+    expect(estimate.reference?.usedAlone).toBe(true);
+    expect(estimate.references.every((c) => c.reference)).toBe(true);
+  });
+
+  it("chiffre sur deux prix de référence sans annonce de place de marché", () => {
+    expect(combineEstimate([listing(60, true), listing(80, true)], [], "GOOD", "EUR").suggestedPrice).toBe(70);
+  });
+
+  it("retire le prix quand un seul prix de référence contredit le marché", () => {
+    const estimate = combineEstimate([listing(600, true)], [12.9, 13.95, 14.95].map((p) => listing(p)), "GOOD", "EUR");
+    expect(estimate.suggestedPrice).toBeNull();
+    expect(estimate.confidence).toBe("low");
+    expect(estimate.implausible).toContain("600");
+  });
+
+  it("ne chiffre pas sur un seul prix de référence", () => {
+    expect(combineEstimate([listing(70, true)], [listing(75)], "GOOD", "EUR").suggestedPrice).toBeNull();
+  });
+
+  it("revient à l'estimation des places de marché sans prix de référence", () => {
+    expect(combineEstimate([], [90, 100, 110].map((p) => listing(p)), "GOOD", "EUR").suggestedPrice).toBe(90);
+  });
+});
+
+describe("judgeReferenceTitle", () => {
+  const judged = (title: string) => judgeReferenceTitle(SNAKE_EYES, title);
+
+  it("lit version, conditionnement et complétude dans le titre du marchand", () => {
+    expect(judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES W/ TIMBER V2 NINJA COMMANDO LOOSE 100% COMPLETE (b)")).toMatchObject({
+      sameVersion: true,
+      packaging: "LOOSE",
+      damaged: false,
+    });
+    expect(judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE INCOMPLETE")?.damaged).toBe(true);
+    expect(judged("1982 VINTAGE ARAH G.I. JOE SNAKE EYES V1 LOOSE 100% COMPLETE")?.sameVersion).toBe(false);
+    expect(judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 MOC SEALED")?.packaging).toBe("SCELLE");
+    expect(judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2")).toBeUndefined();
+  });
+
+  it("chiffre une figurine sur les prix de référence sans les soumettre au LLM", async () => {
+    const reference = (price: number): Comparable => ({
+      title: "1985 VINTAGE ARAH G.I. JOE SNAKE EYES W/ TIMBER V2 NINJA COMMANDO LOOSE 100% COMPLETE",
+      price,
+      currency: "EUR",
+      url: `https://onestopjoeshop.com/products/${price}`,
+      source: "onestopjoeshop.com",
+      kind: "sold",
+      reference: true,
+    });
+    const judge = new FakeJudge();
+    const estimate = await createPricingEngine({
+      sources: [new FakePriceSource([reference(100), reference(110)])],
+      judge,
+      currency: "EUR",
+    }).estimate(SNAKE_EYES);
+    expect(estimate.suggestedPrice).toBe(105);
+    expect(judge.calls.flat()).toEqual([]);
+  });
+});
+
+describe("OneStopJoeShopSource", () => {
+  const rates = { rate: async () => 0.9 };
+  const respond = (products: unknown[]) =>
+    vi.fn(async (url: string | URL | Request) =>
+      new Response(JSON.stringify({ resources: { results: { products } }, url: String(url) }), { status: 200 }),
+    );
+
+  it("ne garde que les figurines, convertit les dollars et marque les prix comme référence", async () => {
+    const fetchImpl = respond([
+      { title: "1988 DUSTY V2 LOOSE 100% COMPLETE (b)", price: "85.00", url: "/products/dusty-b?_pos=1", type: "Figure", available: true },
+      { title: "1988 DUSTY V2 LOOSE 100% COMPLETE (c)", price: "65.00", url: "/products/dusty-c", type: "Figure", available: false },
+      { title: "1988 DUSTY V2 FULL FILE CARD", price: "18.00", url: "/products/card", type: "Surplus", available: true },
+    ]);
+    const found = await new OneStopJoeShopSource({ currency: "EUR", rates, fetchImpl }).search("GI Joe Dusty 1988");
+    expect(found).toEqual([
+      { title: "1988 DUSTY V2 LOOSE 100% COMPLETE (b)", price: 76.5, currency: "EUR", url: "https://onestopjoeshop.com/products/dusty-b", source: "onestopjoeshop.com", kind: "active", reference: true },
+      { title: "1988 DUSTY V2 LOOSE 100% COMPLETE (c)", price: 58.5, currency: "EUR", url: "https://onestopjoeshop.com/products/dusty-c", source: "onestopjoeshop.com", kind: "sold", reference: true },
+    ]);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("unavailable_products");
+  });
+});
+
+describe("EcbExchangeRates", () => {
+  it("ne demande le cours qu'une fois par jour", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ rates: { EUR: 0.92 } }), { status: 200 }));
+    const rates = new EcbExchangeRates({ fetchImpl });
+    expect(await rates.rate("USD", "EUR")).toBe(0.92);
+    expect(await rates.rate("USD", "EUR")).toBe(0.92);
+    expect(await rates.rate("EUR", "EUR")).toBe(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
