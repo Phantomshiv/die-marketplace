@@ -9,6 +9,7 @@ import {
   ShopifyCollections,
 } from "../src/shopify/collections.js";
 import { buildMetafields, ShopifyDraftCreator } from "../src/shopify/draftCreator.js";
+import { ShopifyHeroStore } from "../src/shopify/hero.js";
 import { ShopifyProductPublisher } from "../src/shopify/publisher.js";
 import { SAMPLE_ANALYSIS, sampleComparables } from "../src/testing/fakes.js";
 
@@ -403,5 +404,30 @@ describe("ShopifyCollections", () => {
     expect(operations.map((op) => op.name)).toEqual(["FindCollection", "Publications", "Publish"]);
     expect(factionCollection("Autre")).toBeUndefined();
     expect(allFactionCollections()).toHaveLength(15);
+  });
+});
+
+describe("personnage détouré sur la fiche", () => {
+  it("dépose le fichier puis le référence dans le metafield custom.hero", async () => {
+    const { client, operations, uploads, fetchImpl } = fakeShopify({
+      HeroFile: { fileCreate: { files: [{ id: "gid://shopify/MediaImage/7" }], userErrors: [] } },
+      HeroMetafield: { metafieldsSet: { userErrors: [] } },
+    });
+    await new ShopifyHeroStore(client, fetchImpl).attach("gid://shopify/Product/42", image, "Duke");
+    expect(uploads).toHaveLength(1);
+    expect(operations.map((operation) => operation.name)).toEqual([
+      "StagedUploads",
+      "HeroFile",
+      "HeroMetafield",
+    ]);
+    expect(operations[2]?.variables.metafields).toEqual([
+      {
+        ownerId: "gid://shopify/Product/42",
+        namespace: "custom",
+        key: "hero",
+        type: "file_reference",
+        value: "gid://shopify/MediaImage/7",
+      },
+    ]);
   });
 });

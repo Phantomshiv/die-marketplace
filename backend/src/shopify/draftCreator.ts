@@ -164,6 +164,56 @@ export function adminProductUrl(storeDomain: string, productGid: string): string
   return `https://admin.shopify.com/store/${store}/products/${productGid.split("/").pop() ?? ""}`;
 }
 
+/** Dépose les images chez Shopify et renvoie leurs URL sources, dans l'ordre. */
+export async function stageImages(
+shopify: ShopifyGraphql,
+images: ProductImage[],
+fetchImpl?: FetchLike,
+): Promise<string[]> {
+  const data = await shopify.query<{
+    stagedUploadsCreate: { stagedTargets: StagedTarget[]; userErrors: UserError[] };
+  }>(STAGED_UPLOADS, {
+    input: images.map((image) => ({
+      resource: "IMAGE",
+      filename: image.filename,
+      mimeType: image.mimeType,
+      httpMethod: "POST",
+      fileSize: String(image.data.byteLength),
+    })),
+  });
+  assertNoUserErrors("stagedUploadsCreate", data.stagedUploadsCreate.userErrors);
+  const targets = data.stagedUploadsCreate.stagedTargets;
+  if (targets.length !== images.length) {
+    throw new Error("Shopify n'a pas renvoyé une cible d'upload par image.");
+  }
+
+  await Promise.all(
+    targets.map(async (target, index) => {
+      const image = images[index];
+      if (!image) return;
+      await request(
+        target.url,
+        {
+          method: "POST",
+          // Le fichier doit être le dernier champ du formulaire.
+          body: (() => {
+            const form = new FormData();
+            for (const { name, value } of target.parameters) form.append(name, value);
+            form.append(
+              "file",
+              new Blob([new Uint8Array(image.data)], { type: image.mimeType }),
+              image.filename,
+            );
+            return form;
+          })(),
+        },
+        { service: "Shopify (upload)", ...(fetchImpl ? { fetchImpl } : {}) },
+      );
+    }),
+  );
+  return targets.map((target) => target.resourceUrl);
+}
+
 export class ShopifyDraftCreator implements DraftCreator {
   private locationId: string | undefined;
   private publicationId: string | undefined;
@@ -227,52 +277,6 @@ export class ShopifyDraftCreator implements DraftCreator {
     return this.locationId;
   }
 
-  private async uploadImages(images: ProductImage[]): Promise<string[]> {
-    const data = await this.shopify.query<{
-      stagedUploadsCreate: { stagedTargets: StagedTarget[]; userErrors: UserError[] };
-    }>(STAGED_UPLOADS, {
-      input: images.map((image) => ({
-        resource: "IMAGE",
-        filename: image.filename,
-        mimeType: image.mimeType,
-        httpMethod: "POST",
-        fileSize: String(image.data.byteLength),
-      })),
-    });
-    assertNoUserErrors("stagedUploadsCreate", data.stagedUploadsCreate.userErrors);
-    const targets = data.stagedUploadsCreate.stagedTargets;
-    if (targets.length !== images.length) {
-      throw new Error("Shopify n'a pas renvoyé une cible d'upload par image.");
-    }
-
-    const { fetchImpl } = this.options;
-    await Promise.all(
-      targets.map(async (target, index) => {
-        const image = images[index];
-        if (!image) return;
-        await request(
-          target.url,
-          {
-            method: "POST",
-            // Le fichier doit être le dernier champ du formulaire.
-            body: (() => {
-              const form = new FormData();
-              for (const { name, value } of target.parameters) form.append(name, value);
-              form.append(
-                "file",
-                new Blob([new Uint8Array(image.data)], { type: image.mimeType }),
-                image.filename,
-              );
-              return form;
-            })(),
-          },
-          { service: "Shopify (upload)", ...(fetchImpl ? { fetchImpl } : {}) },
-        );
-      }),
-    );
-    return targets.map((target) => target.resourceUrl);
-  }
-
   async createDraft(input: DraftInput): Promise<DraftProduct> {
     const { sourceId, listing, analysis, estimate, images } = input;
     const { currency, existing } = await this.findBySource(sourceId);
@@ -286,7 +290,7 @@ export class ShopifyDraftCreator implements DraftCreator {
 
     const [locationId, sources] = await Promise.all([
       this.resolveLocationId(),
-      this.uploadImages(images),
+      stageImages(this.shopify, images, this.options.fetchImpl),
     ]);
 
     const data = await this.shopify.query<{

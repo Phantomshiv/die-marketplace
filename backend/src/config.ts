@@ -48,6 +48,8 @@ const configSchema = z.object({
   GEMINI_API_KEY: optionalString,
   GEMINI_ENDPOINT: z.enum(["ai-studio", "vertex"]).default("ai-studio"),
   LLM_MODEL: optionalString,
+  /** Modèle d'image Gemini du personnage détouré (bandeau des collections) ; `off` le désactive. Demande GEMINI_API_KEY. */
+  HERO_IMAGE_MODEL: optionalString,
 
   EBAY_CLIENT_ID: optionalString,
   EBAY_CLIENT_SECRET: optionalString,
