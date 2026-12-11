@@ -5,13 +5,17 @@ import { GoogleAuth } from "./google/auth.js";
 import { GmailMailer } from "./mail/gmail.js";
 import type { PipelineDeps, PipelineLogger } from "./pipeline/pipeline.js";
 import { createPricingEngine } from "./pricing/engine.js";
+import { LlmComparableJudge } from "./pricing/judge.js";
 import {
   EbayBrowseSource,
   SerpApiEbaySource,
+  EcbExchangeRates,
+  OneStopJoeShopSource,
   SerpApiShoppingSource,
   type PriceSource,
 } from "./pricing/sources.js";
 import { ShopifyClient } from "./shopify/client.js";
+import { ShopifyCollections } from "./shopify/collections.js";
 import { ShopifyDraftCreator } from "./shopify/draftCreator.js";
 import { ShopifyProductPublisher } from "./shopify/publisher.js";
 import { ValidationService } from "./validation/service.js";
@@ -19,10 +23,11 @@ import {
   AnthropicVisionClient,
   GeminiVisionClient,
   OpenAiVisionClient,
+  type TextLlm,
   type VisionClient,
 } from "./vision/client.js";
 
-function createVision(config: AppConfig): VisionClient {
+function createVision(config: AppConfig): VisionClient & TextLlm {
   if (config.LLM_PROVIDER === "anthropic") {
     return new AnthropicVisionClient({
       apiKey: config.ANTHROPIC_API_KEY ?? "",
@@ -62,6 +67,7 @@ function createPriceSources(config: AppConfig): PriceSource[] {
       }),
     );
   }
+  sources.push(new OneStopJoeShopSource({ currency, rates: new EcbExchangeRates() }));
   return sources;
 }
 
@@ -107,12 +113,14 @@ export function createServices(config: AppConfig): Services {
         processedId: config.DRIVE_PROCESSED_FOLDER_ID,
         errorsId: config.DRIVE_ERRORS_FOLDER_ID,
       });
+      const llm = createVision(config);
       return {
         drive,
         folders,
-        vision: createVision(config),
+        vision: llm,
         pricing: createPricingEngine({
           sources: createPriceSources(config),
+          judge: new LlmComparableJudge(llm),
           currency: config.PRICING_CURRENCY,
           onSourceError: (source, error) =>
             logger.error(
@@ -121,6 +129,10 @@ export function createServices(config: AppConfig): Services {
         }),
         drafts: new ShopifyDraftCreator(shopify, {
           locationId: config.SHOPIFY_LOCATION_ID,
+          publicationId: config.SHOPIFY_PUBLICATION_ID,
+        }),
+        collections: new ShopifyCollections(shopify, {
+          publicationId: config.SHOPIFY_PUBLICATION_ID,
         }),
         logger,
         onDraftCreated: (result, images) =>

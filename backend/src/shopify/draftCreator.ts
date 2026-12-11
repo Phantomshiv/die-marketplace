@@ -7,6 +7,7 @@ import type {
 } from "../domain.js";
 import { request, type FetchLike } from "../http/retry.js";
 import { assertNoUserErrors, type ShopifyGraphql, type UserError } from "./client.js";
+import { findOnlineStorePublicationId, PUBLISH } from "./publisher.js";
 
 export interface DraftInput {
   /** Identifiant Drive du dépôt : sert à retrouver le brouillon lors d'un retraitement. */
@@ -27,6 +28,7 @@ export const METAFIELD_NAMESPACE = "custom";
 export function buildMetafields(
   analysis: VisionAnalysis,
   estimate: PriceEstimate,
+  owner?: string,
 ): { namespace: string; key: string; type: string; value: string }[] {
   const field = (key: string, type: string, value: string) => ({
     namespace: METAFIELD_NAMESPACE,
@@ -37,8 +39,11 @@ export function buildMetafields(
   const { accessoires } = analysis;
   return [
     field("condition", "single_line_text_field", analysis.etat),
+    field("faction", "single_line_text_field", analysis.categorie),
+    ...(owner ? [field("owner", "single_line_text_field", owner)] : []),
     field("rarity_score", "number_integer", String(analysis.score_rarete)),
     field("ai_confidence", "number_integer", String(analysis.score_confiance)),
+    field("price_confidence", "single_line_text_field", estimate.confidence),
     field(
       "market_comps",
       "json",
@@ -50,14 +55,18 @@ export function buildMetafields(
         suggested_price: estimate.suggestedPrice,
         condition_coefficient: estimate.conditionCoefficient,
         asking_price_discount: estimate.askingPriceDiscount,
+        confidence: estimate.confidence,
+        reference: estimate.reference ?? null,
         sample_size: estimate.sampleSize,
+        rejected_count: estimate.rejectedCount,
         estimated_at: new Date().toISOString().slice(0, 10),
-        references: estimate.references.map(({ title, price, url, source, kind }) => ({
+        references: estimate.references.map(({ title, price, url, source, kind, reference }) => ({
           title,
           price,
           url,
           source,
           kind,
+          reference: reference ?? false,
         })),
       }),
     ),
@@ -145,6 +154,8 @@ interface StagedTarget {
 export interface ShopifyDraftCreatorOptions {
   /** Emplacement de stock ; à défaut, le premier emplacement de la boutique. */
   locationId?: string | undefined;
+  /** Publication cible ; à défaut, celle du canal « Boutique en ligne ». */
+  publicationId?: string | undefined;
   fetchImpl?: FetchLike | undefined;
 }
 
@@ -155,12 +166,26 @@ export function adminProductUrl(storeDomain: string, productGid: string): string
 
 export class ShopifyDraftCreator implements DraftCreator {
   private locationId: string | undefined;
+  private publicationId: string | undefined;
 
   constructor(
     private readonly shopify: ShopifyGraphql,
     private readonly options: ShopifyDraftCreatorOptions = {},
   ) {
     this.locationId = options.locationId;
+    this.publicationId = options.publicationId;
+  }
+
+  /**
+   * Rattache le produit au canal de vente. Un brouillon reste invisible, mais une fiche passée en
+   * « Active » depuis l'admin Shopify apparaît alors sur la boutique sans autre manipulation.
+   */
+  private async addToSalesChannel(productId: string): Promise<void> {
+    this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
+    const data = await this.shopify.query<{
+      publishablePublish: { userErrors: UserError[] };
+    }>(PUBLISH, { id: productId, input: [{ publicationId: this.publicationId }] });
+    assertNoUserErrors("publishablePublish", data.publishablePublish.userErrors);
   }
 
   private toDraft(product: { id: string; handle: string }, created: boolean): DraftProduct {
@@ -276,7 +301,7 @@ export class ShopifyDraftCreator implements DraftCreator {
           vendor: listing.vendor,
           productType: listing.productType,
           tags: [...listing.tags, sourceTag(sourceId)],
-          metafields: buildMetafields(analysis, estimate),
+          metafields: buildMetafields(analysis, estimate, listing.owner),
           files: sources.map((originalSource, index) => ({
             originalSource,
             contentType: "IMAGE",
@@ -286,7 +311,8 @@ export class ShopifyDraftCreator implements DraftCreator {
           variants: [
             {
               optionValues: [{ optionName: "Title", name: "Default Title" }],
-              price: estimate.suggestedPrice.toFixed(2),
+              // Sans prix fiable : 0, que la publication refuse tant qu'il n'a pas été saisi.
+              price: (estimate.suggestedPrice ?? 0).toFixed(2),
               sku: listing.sku,
               // Pièce unique : stock suivi, une seule unité, pas de survente.
               inventoryPolicy: "DENY",
@@ -300,6 +326,21 @@ export class ShopifyDraftCreator implements DraftCreator {
     );
     assertNoUserErrors("productSet", data.productSet.userErrors);
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
-    return this.toDraft(data.productSet.product, true);
+    const draft = this.toDraft(data.productSet.product, true);
+    // Sans prix, pas de canal : une fiche activée depuis l'admin serait en vente à 0.
+    if (estimate.suggestedPrice === null) {
+      draft.warning =
+        "Fiche sans prix, non rattachée au canal Boutique en ligne. Après avoir saisi le prix, publiez avec le bouton de l'e-mail ; activée depuis l'admin, cochez le canal à la main.";
+      return draft;
+    }
+    try {
+      await this.addToSalesChannel(draft.id);
+    } catch (cause) {
+      // Le brouillon existe : échouer ici le laisserait sans e-mail de validation.
+      draft.warning =
+        `Brouillon non rattaché au canal Boutique en ligne (${cause instanceof Error ? cause.message : String(cause)}). ` +
+        "Le bouton Publier de l'e-mail le fera ; activé depuis l'admin, cochez le canal à la main.";
+    }
+    return draft;
   }
 }

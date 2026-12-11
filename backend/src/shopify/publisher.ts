@@ -14,6 +14,10 @@ export interface ProductSummary {
   adminUrl: string;
   /** Adresse publique de la fiche, connue une fois le produit en ligne. */
   storefrontUrl: string | undefined;
+  /** Prix de vente actuel ; 0 pour une fiche créée sans prix fiable. */
+  price: number;
+  /** Prix suggéré à la création de la fiche ; absent si aucun n'a été proposé. */
+  suggestedPrice?: number;
 }
 
 export interface ProductPublisher {
@@ -30,6 +34,14 @@ const PRODUCT_FIELDS = /* GraphQL */ `
   title
   status
   onlineStoreUrl
+  priceRangeV2 {
+    maxVariantPrice {
+      amount
+    }
+  }
+  marketComps: metafield(namespace: "custom", key: "market_comps") {
+    value
+  }
 `;
 
 const FIND_PRODUCT = /* GraphQL */ `
@@ -53,7 +65,7 @@ const PUBLICATIONS = /* GraphQL */ `
   }
 `;
 
-const PUBLISH = /* GraphQL */ `
+export const PUBLISH = /* GraphQL */ `
   mutation Publish($id: ID!, $input: [PublicationInput!]!) {
     publishablePublish(id: $id, input: $input) {
       userErrors {
@@ -83,6 +95,17 @@ interface ProductNode {
   title: string;
   status: ProductStatus;
   onlineStoreUrl: string | null;
+  priceRangeV2: { maxVariantPrice: { amount: string } } | null;
+  marketComps?: { value: string } | null;
+}
+
+function suggestedPrice(node: ProductNode): number | undefined {
+  try {
+    const value = (JSON.parse(node.marketComps?.value ?? "{}") as { suggested_price?: unknown }).suggested_price;
+    return typeof value === "number" && value > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface ShopifyPublisherOptions {
@@ -91,6 +114,23 @@ export interface ShopifyPublisherOptions {
 }
 
 const ONLINE_STORE = /online store|boutique en ligne/i;
+
+export async function findOnlineStorePublicationId(shopify: ShopifyGraphql): Promise<string> {
+  const data = await shopify.query<{
+    publications: {
+      nodes: { id: string; catalog: { title: string } | null }[];
+    };
+  }>(PUBLICATIONS);
+  const match = data.publications.nodes.find((node) =>
+    ONLINE_STORE.test(node.catalog?.title ?? ""),
+  );
+  if (!match) {
+    throw new Error(
+      "Canal « Boutique en ligne » introuvable : renseignez SHOPIFY_PUBLICATION_ID.",
+    );
+  }
+  return match.id;
+}
 
 export class ShopifyProductPublisher implements ProductPublisher {
   private publicationId: string | undefined;
@@ -103,12 +143,15 @@ export class ShopifyProductPublisher implements ProductPublisher {
   }
 
   private toSummary(node: ProductNode): ProductSummary {
+    const suggested = suggestedPrice(node);
     return {
       id: node.id,
       title: node.title,
       status: node.status,
       adminUrl: adminProductUrl(this.shopify.storeDomain, node.id),
       storefrontUrl: node.onlineStoreUrl ?? undefined,
+      price: Number(node.priceRangeV2?.maxVariantPrice.amount ?? 0),
+      ...(suggested === undefined ? {} : { suggestedPrice: suggested }),
     };
   }
 
@@ -123,23 +166,7 @@ export class ShopifyProductPublisher implements ProductPublisher {
   }
 
   private async resolvePublicationId(): Promise<string> {
-    if (!this.publicationId) {
-      const data = await this.shopify.query<{
-        publications: {
-          nodes: { id: string; catalog: { title: string } | null }[];
-        };
-      }>(PUBLICATIONS);
-      const { nodes } = data.publications;
-      const match = nodes.find((node) =>
-        ONLINE_STORE.test(node.catalog?.title ?? ""),
-      );
-      if (!match) {
-        throw new Error(
-          "Canal « Boutique en ligne » introuvable : renseignez SHOPIFY_PUBLICATION_ID.",
-        );
-      }
-      this.publicationId = match.id;
-    }
+    this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
     return this.publicationId;
   }
 

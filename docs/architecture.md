@@ -65,6 +65,7 @@ flowchart LR
 
 - Un sous-dossier de l'Inbox = un produit (plusieurs photos).
 - Une image seule à la racine de l'Inbox = un produit à photo unique.
+- Un dossier nommé `Collection - <Nom>` (par exemple `Collection - Mathieu`) regroupe les figurines d'un propriétaire : chaque sous-dossier ou image seule qu'il contient est un produit rattaché à ce propriétaire. Le dossier de collection reste dans l'Inbox pour les dépôts suivants.
 - Succès : déplacement vers `Marketplace_Traites`.
 - Échec : déplacement vers `Marketplace_Erreurs` avec un fichier `.txt` de log (étape en échec et message). Redéposer l'élément dans l'Inbox relance le traitement.
 - `Marketplace_Traites` et `Marketplace_Erreurs` sont des sous-dossiers de l'Inbox, créés au premier passage.
@@ -73,10 +74,10 @@ flowchart LR
 
 ## Pricing
 
-1. Requête de marché rédigée par le LLM (nom, plateforme, région).
+1. La Vision décrit la cible : personnage, version, année, sous-équipe, conditionnement (`SCELLE` = MOC / MISB, `BOITE` = ouverte avec carte ou boîte, `LOOSE`), complétude, état, et une requête de marché.
 2. Sources interrogées en parallèle : annonces eBay en cours (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). SerpApi a retiré son filtre des ventes eBay terminées : aucune source actuelle ne fournit de ventes conclues, les prix sont des prix demandés. Une source en panne n'arrête pas les autres.
-3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
-4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
+3. Tri des comparables (`pricing/judge.ts`). Une annonce n'est retenue que si son titre nomme le personnage et si le LLM, annonce par annonce, confirme : une seule figurine entière (ni pièce, ni accessoire, ni véhicule, ni lot), même personnage, même version, même conditionnement, et pas d'exemplaire cassé ou incomplet pour une figurine saine. Une annonce douteuse ou non jugée est écartée. S'il reste moins de 3 annonces, une requête plus large (`GI Joe <personnage> <année>`) est tentée, avec le même tri.
+4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables valides : **faible confiance**, aucun prix. Le brouillon est créé à 0 avec le tag `Prix à vérifier` et `custom.price_confidence = low`, l'e-mail le signale, et la publication est refusée tant qu'un prix n'a pas été saisi dans l'admin.
 5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
 6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4. Si l'échantillon contient des prix demandés (annonces en cours), une décote de 10 % s'applique en plus.
 7. Les 3 comparables les plus proches de la médiane sont conservés comme références.
@@ -87,7 +88,7 @@ Chaque brouillon porte un tag `drive-<identifiant Drive du dépôt>`. Avant de c
 
 La création du produit n'est jamais rejouée après un timeout ou une erreur serveur de Shopify (elle a pu aboutir) : l'élément part en Erreurs et le redéposer retrouve le brouillon par son tag.
 
-Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite.
+Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite. Seule exception : onestopjoeshop.com, en dollars, converti au cours BCE du jour (frankfurter.dev) ; si le cours est indisponible, cette source est ignorée et les autres continuent.
 
 Chaque produit est une pièce unique : stock suivi, quantité 1, survente interdite.
 
@@ -119,3 +120,18 @@ Si l'e-mail ne part pas, l'élément va en Erreurs et son log donne le lien du b
 | `custom.year` | `number_integer` | Année estimée (absent si inconnue) |
 | `custom.has_box`, `custom.has_manual`, `custom.is_complete` | `boolean` | Boîte, notice, complet |
 | `custom.special_edition` | `boolean` | Édition spéciale |
+
+## Périmètre, factions et collections
+
+La boutique ne vend que des figurines G.I. Joe. Le modèle Vision renvoie `est_figurine_gi_joe` ; s'il vaut `false`, aucun brouillon n'est créé et l'élément part dans `Marketplace_Erreurs` avec son log.
+
+Deux regroupements distincts existent dans Shopify, tous deux des collections automatiques par tag, créées et publiées par le backend à la première figurine concernée :
+
+| Regroupement | Tag sur le produit | Collection Shopify | Metafield |
+| --- | --- | --- | --- |
+| Faction ou sous-équipe (rayon) | le nom de la faction, ex. `Cobra` | `Cobra` | `custom.faction` |
+| Propriétaire (collection d'une personne) | `Collectionneur: Mathieu` | `Collection de Mathieu`, modèle de thème `collection.collectionneur` | `custom.owner` |
+
+Factions reconnues (`CATEGORIES` dans `backend/src/domain.ts`) : G.I. Joe, Cobra, Tiger Force, Python Patrol, Night Force, Dreadnoks, Iron Grenadiers, Slaughter's Marauders, Battleforce 2000, Sky Patrol, Eco-Warriors, Ninja Force, Star Brigade, Oktober Guard, Action Force. « Autre » sert de repli et n'a pas de rayon. `npm run shopify:collections` crée tous les rayons d'avance.
+
+La vue d'ensemble d'une collection de propriétaire (nombre de pièces, valeur totale, rareté, qualité) est calculée par le thème à partir des produits de la collection : seules les figurines actuellement en vente y figurent (publiées et en stock ; une pièce vendue sort de la collection).

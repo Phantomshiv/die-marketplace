@@ -13,6 +13,7 @@ import { createPricingEngine } from "../src/pricing/engine.js";
 import {
   FakeDraftCreator,
   FakeMailer,
+  FakeJudge,
   FakePriceSource,
   FakePublisher,
   FakeVision,
@@ -73,7 +74,11 @@ async function main(): Promise<void> {
     drive,
     folders,
     vision: new FakeVision(),
-    pricing: createPricingEngine({ sources: [new FakePriceSource()], currency: "EUR" }),
+    pricing: createPricingEngine({
+      sources: [new FakePriceSource()],
+      judge: new FakeJudge(),
+      currency: "EUR",
+    }),
     drafts,
     onDraftCreated: async (result, images) => {
       publisher.add(result.product.id, result.listing.title);
@@ -105,7 +110,9 @@ async function main(): Promise<void> {
       `Marché         : bas ${formatPrice(estimate.low, currency)}, médian ${formatPrice(estimate.median, currency)}, haut ${formatPrice(estimate.high, currency)} (${estimate.sampleSize} comparables)`,
     );
     console.log(
-      `Prix suggéré   : ${formatPrice(estimate.suggestedPrice, currency)} (coefficient ${estimate.conditionCoefficient})`,
+      estimate.suggestedPrice === null
+        ? "Prix suggéré   : aucun (faible confiance, trop peu de comparables valides)"
+        : `Prix suggéré   : ${formatPrice(estimate.suggestedPrice, currency)} (coefficient ${estimate.conditionCoefficient})`,
     );
     for (const reference of estimate.references) {
       console.log(`  comparable   : ${formatPrice(reference.price, currency)} ${reference.url}`);

@@ -2,13 +2,21 @@ import { createHash } from "node:crypto";
 import type { Category, Condition } from "../domain.js";
 
 export const CATEGORY_CODES: Record<Category, string> = {
-  "Jeux vidéo": "JV",
-  Consoles: "CON",
-  Jouets: "JOU",
-  Vinyles: "VIN",
-  Cartes: "CAR",
-  "Livres & BD": "LIV",
-  Figurines: "FIG",
+  "G.I. Joe": "JOE",
+  Cobra: "COB",
+  "Tiger Force": "TIG",
+  "Python Patrol": "PYT",
+  "Night Force": "NGT",
+  Dreadnoks: "DRD",
+  "Iron Grenadiers": "IRG",
+  "Slaughter's Marauders": "SLM",
+  "Battleforce 2000": "BF2",
+  "Sky Patrol": "SKY",
+  "Eco-Warriors": "ECO",
+  "Ninja Force": "NJF",
+  "Star Brigade": "STB",
+  "Oktober Guard": "OKT",
+  "Action Force": "ACF",
   Autre: "DIV",
 };
 
@@ -22,7 +30,7 @@ export const CONDITION_CODES: Record<Condition, string> = {
 
 const NAME_CODE_LENGTH = 10;
 
-/** « Pokémon Red » -> `PKMNRED` : mots longs privés de leurs voyelles internes, 10 caractères au plus. */
+/** « Snake Eyes » -> `SNKEYES` : mots longs privés de leurs voyelles internes, 10 caractères au plus. */
 export function nameCode(name: string): string {
   const words = name
     .normalize("NFD")
@@ -53,7 +61,7 @@ export interface SkuInput {
   sourceId: string;
 }
 
-/** Format `[CAT]-[ANNEE]-[CODE_NOM]-[ETAT]-[ID_UNIQUE]`, ex. `JV-1996-PKMNRED-NM-0A42`. */
+/** Format `[CAT]-[ANNEE]-[CODE_NOM]-[ETAT]-[ID_UNIQUE]`, ex. `JOE-1985-SNKEYESV2-NM-0A42`. */
 export function generateSku(input: SkuInput): string {
   return [
     CATEGORY_CODES[input.category],

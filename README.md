@@ -1,6 +1,6 @@
 # die-marketplace
 
-Marketplace Shopify d'objets rétro et de collection, au style pixel art, dont les fiches produits sont créées automatiquement à partir de photos déposées dans Google Drive.
+Marketplace Shopify consacrée exclusivement aux figurines G.I. Joe, au style pixel art, dont les fiches produits sont créées automatiquement à partir de photos déposées dans Google Drive.
 
 ```
 Google Drive (photos) -> Vision IA -> Pricing marché -> SKU + fiche -> Shopify (DRAFT) -> e-mail Gmail -> validation en 1 clic -> ACTIVE

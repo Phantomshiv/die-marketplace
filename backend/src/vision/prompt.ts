@@ -1,12 +1,16 @@
 import { CATEGORIES, CONDITIONS, visionAnalysisSchema, type VisionAnalysis } from "../domain.js";
 
-export const VISION_SYSTEM_PROMPT = `Tu es l'expert d'une boutique d'objets rétro et de collection (jeux vidéo, consoles, jouets, vinyles, cartes, figurines).
-À partir des photos d'UN SEUL objet, identifie-le, évalue son état et rédige sa fiche.
+export const VISION_SYSTEM_PROMPT = `Tu es l'expert d'une boutique qui vend exclusivement des figurines G.I. Joe (Hasbro, toutes époques, y compris les éditions européennes Action Force).
+À partir des photos d'UNE SEULE figurine, identifie-la, évalue son état et rédige sa fiche.
 Réponds uniquement par un objet JSON, sans texte autour, avec exactement ces clés :
 {
-  "nom_objet": string,                // nom précis, avec la version ou la région si visible
-  "categorie": ${CATEGORIES.map((c) => `"${c}"`).join(" | ")},
-  "marque_licence": string,           // marque ou licence, "" si inconnue
+  "est_figurine_gi_joe": boolean,     // false si l'objet n'est pas une figurine G.I. Joe (autre licence, véhicule seul, autre objet)
+  "nom_objet": string,                // nom de code du personnage et version, ex. "Snake Eyes (v2)"
+  "personnage": string,               // nom de code seul, sans version ni sous-équipe, ex. "Snake Eyes", "Dusty"
+  "version": number | null,           // numéro de version de ce personnage (v1, v2…), null si inconnu
+  "conditionnement": "SCELLE" | "BOITE" | "LOOSE", // SCELLE : encore sous blister sur sa carte (MOC) ou en boîte jamais ouverte ; BOITE : emballage ouvert mais présent, carte ou boîte (CIB) ; LOOSE : sans emballage
+  "categorie": ${CATEGORIES.map((c) => `"${c}"`).join(" | ")}, // faction ou sous-équipe de CETTE version ; "Autre" si aucune ne convient
+  "marque_licence": string,           // fabricant, en général "Hasbro"
   "annee_estimee": number | null,     // année de sortie de cette édition
   "edition_speciale": boolean,        // édition limitée, collector, promotionnelle
   "etat": ${CONDITIONS.map((c) => `"${c}"`).join(" | ")},
@@ -16,7 +20,7 @@ Réponds uniquement par un objet JSON, sans texte autour, avec exactement ces cl
   "score_rarete": number,             // 0 (très courant) à 100 (pièce rarissime)
   "titre_seo": string,                // titre de fiche produit, 70 caractères maximum
   "description": string,              // 2 ou 3 paragraphes, ton de collectionneur passionné, sans prix
-  "requete_marche": string            // mots-clés pour chercher cet objet sur eBay (nom, plateforme, région)
+  "requete_marche": string            // mots-clés pour chercher CETTE figurine sur eBay : personnage, version, sous-équipe, année, et "MOC" si scellée, ex. "GI Joe Dusty v2 Tiger Force 1988 MOC"
 }
 Échelle d'état, à appliquer strictement :
 - MINT : neuf ou comme neuf, aucun défaut visible.
@@ -26,7 +30,7 @@ Réponds uniquement par un objet JSON, sans texte autour, avec exactement ces cl
 - POOR : très abîmé, incomplet ou pour pièces.
 N'invente rien : ce qui n'est pas visible n'est pas présent. Dans le doute, choisis l'état inférieur et baisse le score de confiance.`;
 
-export const VISION_USER_PROMPT = "Voici les photos de l'objet à expertiser.";
+export const VISION_USER_PROMPT = "Voici les photos de la figurine à expertiser.";
 
 export class VisionParseError extends Error {
   constructor(detail: string) {

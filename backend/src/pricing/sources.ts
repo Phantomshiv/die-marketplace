@@ -87,6 +87,92 @@ export class SerpApiEbaySource implements PriceSource {
   }
 }
 
+export interface ExchangeRates {
+  /** Nombre d'unités de `to` pour une unité de `from`. */
+  rate(from: string, to: string): Promise<number>;
+}
+
+/** Cours de référence de la BCE (frankfurter.dev), gardés en mémoire pour la journée. */
+export class EcbExchangeRates implements ExchangeRates {
+  private readonly cache = new Map<string, { value: number; day: string }>();
+
+  constructor(private readonly options: { fetchImpl?: FetchLike | undefined; now?: () => Date } = {}) {}
+
+  async rate(from: string, to: string): Promise<number> {
+    if (from === to) return 1;
+    const day = (this.options.now?.() ?? new Date()).toISOString().slice(0, 10);
+    const key = `${from}>${to}`;
+    const cached = this.cache.get(key);
+    if (cached?.day === day) return cached.value;
+    const { fetchImpl } = this.options;
+    const body = await requestJson<{ rates?: Record<string, number> }>(
+      `https://api.frankfurter.dev/v1/latest?base=${from}&symbols=${to}`,
+      {},
+      { service: "Cours de change", ...(fetchImpl ? { fetchImpl } : {}) },
+    );
+    const value = body.rates?.[to];
+    if (value === undefined || !Number.isFinite(value) || value <= 0) {
+      throw new Error(`Cours de change ${from} vers ${to} indisponible.`);
+    }
+    this.cache.set(key, { value, day });
+    return value;
+  }
+}
+
+export interface OneStopJoeShopOptions {
+  currency: string;
+  rates: ExchangeRates;
+  fetchImpl?: FetchLike | undefined;
+}
+
+/**
+ * Prix de onestopjoeshop.com, marchand spécialisé dont Nizar a validé les prix : comparables de référence.
+ * Lecture de la recherche publique de sa boutique Shopify, limitée aux figurines, en stock ou déjà vendues.
+ * Prix en dollars, convertis au cours du jour.
+ */
+export class OneStopJoeShopSource implements PriceSource {
+  readonly name = "onestopjoeshop.com";
+
+  constructor(private readonly options: OneStopJoeShopOptions) {}
+
+  async search(query: string): Promise<Comparable[]> {
+    const { currency, rates, fetchImpl } = this.options;
+    const params = new URLSearchParams({
+      q: query,
+      "resources[type]": "product",
+      "resources[limit]": "10",
+      "resources[options][unavailable_products]": "show",
+      "resources[options][fields]": "title",
+    });
+    const body = await requestJson<{
+      resources?: {
+        results?: {
+          products?: { title?: string; price?: string; url?: string; type?: string; available?: boolean }[];
+        };
+      };
+    }>(
+      `https://onestopjoeshop.com/search/suggest.json?${params}`,
+      { headers: { accept: "application/json" } },
+      { service: "onestopjoeshop.com", ...(fetchImpl ? { fetchImpl } : {}) },
+    );
+    const figures = (body.resources?.results?.products ?? []).filter((product) => product.type === "Figure");
+    if (figures.length === 0) return [];
+    const rate = await rates.rate("USD", currency);
+    return figures
+      .map((product) => ({
+        title: product.title ?? "",
+        price: Math.round(Number(product.price) * rate * 100) / 100,
+        currency,
+        url: `https://onestopjoeshop.com${(product.url ?? "").split("?")[0]}`,
+        source: "onestopjoeshop.com",
+        // Une pièce épuisée s'est vendue à ce prix.
+        kind: product.available === false ? ("sold" as const) : ("active" as const),
+        reference: true,
+      }))
+      .filter(isValidComparable);
+  }
+}
+
 const ACTIVE_MARKETPLACES = /etsy|leboncoin|ebay|rakuten|vinted/i;
 
 /** Annonces actives Etsy, Leboncoin et autres places de marché, via Google Shopping (SerpApi). */

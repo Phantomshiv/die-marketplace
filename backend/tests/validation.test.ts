@@ -28,7 +28,7 @@ const estimate = computeEstimate(
 const listing = buildListing(
   SAMPLE_ANALYSIS,
   estimate,
-  "JV-1996-PKMNVRSNRG-NM-0A42",
+  "JOE-1985-SNKEYESV2-NM-0A42",
 );
 const image = {
   filename: "face.png",
@@ -137,10 +137,10 @@ describe("e-mail de validation", () => {
     expect(email.subject).toContain(listing.title);
     expect(email.html).toContain('src="cid:photo-principale"');
     expect(email.inlineImages).toHaveLength(1);
-    expect(email.html).toContain("Pokémon Version Rouge");
+    expect(email.html).toContain("Snake Eyes (v2)");
     expect(email.html).toContain("NEAR_MINT");
     expect(email.html).toContain("92 %");
-    expect(email.html).toContain("Légère usure de l&#39;étiquette");
+    expect(email.html).toContain("Légère usure de la peinture");
     expect(email.html).toContain("74,00");
     for (const reference of estimate.references)
       expect(email.html).toContain(reference.url);
@@ -149,6 +149,40 @@ describe("e-mail de validation", () => {
       expect(email.html).toContain(link);
       expect(email.text).toContain(link);
     }
+  });
+
+  it("reprend l'avertissement d'un brouillon non rattaché au canal", () => {
+    const warned = buildValidationEmail({
+      from: "boutique@example.com",
+      to: "admin@example.com",
+      result: { ...result, product: { ...result.product, warning: "Canal non rattaché" } },
+      links,
+      mainImage: image,
+      ttlHours: 72,
+    });
+    expect(warned.html).toContain("Canal non rattaché");
+    expect(warned.text).toContain("Canal non rattaché");
+    expect(email.html).not.toContain("border:2px solid #b13e53");
+  });
+
+  it("signale la faible confiance et ne propose aucun prix quand les comparables manquent", () => {
+    const low = computeEstimate(sampleComparables().slice(0, 1), "NEAR_MINT", "EUR", 12);
+    const flagged = buildValidationEmail({
+      from: "boutique@example.com",
+      to: "admin@example.com",
+      result: { ...result, estimate: low, listing: buildListing(SAMPLE_ANALYSIS, low, "SKU") },
+      links,
+      mainImage: image,
+      ttlHours: 72,
+    });
+    for (const body of [flagged.html, flagged.text]) {
+      expect(body).toContain("Prix à définir");
+      expect(body).toContain("Faible confiance");
+      expect(body).toContain("12 annonce(s) écartée(s)");
+      expect(body).not.toContain("prix suggéré");
+    }
+    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").tags).toContain("Prix à vérifier");
+    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").descriptionHtml).not.toContain("Notre estimation");
   });
 
   it("échappe le texte venu de l'analyse", () => {
@@ -254,6 +288,28 @@ describe("endpoints d'action", () => {
     expect(again.body).toContain("déjà en ligne");
     const reject = await app.inject({ method: "POST", url: path("reject") });
     expect(reject.body).toContain("déjà en ligne");
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("ACTIVE");
+    await app.close();
+  });
+
+  it("refuse de publier une fiche sans prix", async () => {
+    const { publisher, app, path } = setup();
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 0);
+    const refused = await app.inject({ method: "POST", url: path("publish") });
+    expect(refused.body).toContain("n&#39;a pas de prix");
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
+    await app.close();
+  });
+
+  it("refuse de publier un prix inférieur à la moitié de l'estimation", async () => {
+    const { publisher, app, path } = setup();
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 14).suggestedPrice = 600;
+    const refused = await app.inject({ method: "POST", url: path("publish") });
+    expect(refused.body).toContain("inférieur à la moitié du prix estimé (600)");
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
+
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 300).suggestedPrice = 600;
+    await app.inject({ method: "POST", url: path("publish") });
     expect(publisher.products.get(PRODUCT_ID)?.status).toBe("ACTIVE");
     await app.close();
   });

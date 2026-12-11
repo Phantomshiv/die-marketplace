@@ -1,4 +1,9 @@
-import type { PipelineResult, ProductImage } from "../domain.js";
+import type {
+  PipelineResult,
+  PricingTarget,
+  ProductImage,
+  VisionAnalysis,
+} from "../domain.js";
 import {
   archiveFailed,
   archiveProcessed,
@@ -11,6 +16,11 @@ import {
 import type { DriveClient } from "../drive/types.js";
 import { buildListing } from "../listing/listing.js";
 import type { PricingEngine } from "../pricing/engine.js";
+import {
+  factionCollection,
+  ownerCollection,
+  type CollectionManager,
+} from "../shopify/collections.js";
 import type { DraftCreator } from "../shopify/draftCreator.js";
 import { generateSku } from "../sku/sku.js";
 import type { VisionClient } from "../vision/client.js";
@@ -26,6 +36,8 @@ export interface PipelineDeps {
   vision: VisionClient;
   pricing: PricingEngine;
   drafts: DraftCreator;
+  /** Rayons par faction et vitrines par propriétaire, créés à la première figurine concernée. */
+  collections?: CollectionManager;
   logger?: PipelineLogger;
   /** Appelé après création du brouillon : envoi de l'e-mail de validation. */
   onDraftCreated?: (
@@ -38,6 +50,27 @@ export interface PipelineDeps {
 export type ItemOutcome =
   | { status: "processed"; item: InboxItem; result: PipelineResult }
   | { status: "failed"; item: InboxItem; error: Error };
+
+/** À défaut de `personnage`, le nom de code est repris de `nom_objet` sans sa version : « Dusty (v2) » -> « Dusty ». */
+export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
+  const character =
+    analysis.personnage ||
+    analysis.nom_objet
+      .replace(/\(.*?\)/g, " ")
+      .replace(/\bv\d+\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return {
+    query: analysis.requete_marche,
+    character,
+    version: analysis.version,
+    year: analysis.annee_estimee,
+    faction: analysis.categorie,
+    packaging: analysis.conditionnement,
+    complete: analysis.accessoires.complet,
+    condition: analysis.etat,
+  };
+}
 
 type Step = "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
 
@@ -52,7 +85,9 @@ export function formatErrorLog(item: InboxItem, step: Step, error: Error, date: 
     `Étape : ${step}`,
     `Erreur : ${error.name} : ${error.message}`,
     "",
-    "Corrigez le problème puis redéposez l'élément dans l'Inbox pour relancer le traitement.",
+    item.owner
+      ? `Corrigez le problème puis redéposez l'élément dans le dossier « Collection - ${item.owner} » de l'Inbox pour relancer le traitement et le garder dans cette collection.`
+      : "Corrigez le problème puis redéposez l'élément dans l'Inbox pour relancer le traitement.",
     "",
   ].join("\n");
 }
@@ -68,9 +103,14 @@ export async function analyzeItem(
 
   onStep("vision");
   const analysis = await deps.vision.analyze(images);
+  if (!analysis.est_figurine_gi_joe) {
+    throw new Error(
+      `« ${analysis.nom_objet} » n'est pas une figurine G.I. Joe : la boutique n'accepte que des figurines G.I. Joe.`,
+    );
+  }
 
   onStep("pricing");
-  const estimate = await deps.pricing.estimate(analysis.requete_marche, analysis.etat);
+  const estimate = await deps.pricing.estimate(pricingTarget(analysis));
 
   onStep("shopify");
   const sku = generateSku({
@@ -80,7 +120,7 @@ export async function analyzeItem(
     condition: analysis.etat,
     sourceId: item.id,
   });
-  const listing = buildListing(analysis, estimate, sku);
+  const listing = buildListing(analysis, estimate, sku, item.owner);
   const product = await deps.drafts.createDraft({
     sourceId: item.id,
     listing,
@@ -88,8 +128,33 @@ export async function analyzeItem(
     estimate,
     images,
   });
+  if (product.warning) deps.logger?.error(product.warning);
 
-  const result = { itemId: item.id, itemName: item.name, analysis, estimate, listing, product };
+  if (deps.collections) {
+    const specs = [
+      factionCollection(analysis.categorie),
+      item.owner ? ownerCollection(item.owner) : undefined,
+    ];
+    for (const spec of specs) {
+      if (!spec) continue;
+      try {
+        await deps.collections.ensure(spec);
+      } catch (cause) {
+        // Le brouillon existe : la collection sera retentée à la prochaine figurine concernée.
+        deps.logger?.error(`Collection « ${spec.title} » non créée : ${toError(cause).message}`);
+      }
+    }
+  }
+
+  const result = {
+    itemId: item.id,
+    itemName: item.name,
+    ...(item.owner ? { owner: item.owner } : {}),
+    analysis,
+    estimate,
+    listing,
+    product,
+  };
   if (product.created && deps.onDraftCreated) {
     onStep("notification");
     try {

@@ -2,13 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { buildListing } from "../src/listing/listing.js";
 import { computeEstimate } from "../src/pricing/engine.js";
 import { ShopifyClient, ShopifyGraphqlError } from "../src/shopify/client.js";
+import {
+  allFactionCollections,
+  factionCollection,
+  ownerCollection,
+  ShopifyCollections,
+} from "../src/shopify/collections.js";
 import { buildMetafields, ShopifyDraftCreator } from "../src/shopify/draftCreator.js";
 import { ShopifyProductPublisher } from "../src/shopify/publisher.js";
 import { SAMPLE_ANALYSIS, sampleComparables } from "../src/testing/fakes.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const estimate = computeEstimate(sampleComparables().slice(0, 6), "NEAR_MINT", "EUR");
-const listing = buildListing(SAMPLE_ANALYSIS, estimate, "JV-1996-PKMNVRSNRG-NM-0A42");
+const listing = buildListing(SAMPLE_ANALYSIS, estimate, "JOE-1985-SNKEYESV2-NM-0A42");
 const image = { filename: "face.png", mimeType: "image/png", data: Buffer.from("png") };
 
 /** Faux serveur Shopify : répond selon le nom de l'opération GraphQL. */
@@ -36,6 +42,12 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
         userErrors: [],
       },
     },
+    Publications: {
+      publications: {
+        nodes: [{ id: "gid://shopify/Publication/1", catalog: { title: "Online Store" } }],
+      },
+    },
+    Publish: { publishablePublish: { userErrors: [] } },
     ...overrides,
   };
   const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
@@ -133,6 +145,11 @@ describe("ShopifyDraftCreator", () => {
       created: true,
     });
     expect(uploads).toEqual(["https://upload.test/bucket"]);
+    // Rattaché au canal dès la création : activer la fiche depuis l'admin suffit à l'afficher.
+    expect(operations.find((o) => o.name === "Publish")?.variables).toEqual({
+      id: "gid://shopify/Product/42",
+      input: [{ publicationId: "gid://shopify/Publication/1" }],
+    });
     const product = operations.find((o) => o.name === "CreateDraft")?.variables.input;
     expect(product).toMatchObject({
       status: "DRAFT",
@@ -153,6 +170,25 @@ describe("ShopifyDraftCreator", () => {
     });
   });
 
+  it("garde le brouillon et signale l'échec quand le rattachement au canal échoue", async () => {
+    const { client, fetchImpl } = fakeShopify({
+      Publish: { publishablePublish: { userErrors: [{ message: "Canal indisponible" }] } },
+    });
+    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
+    expect(draft.created).toBe(true);
+    expect(draft.warning).toContain("Canal indisponible");
+  });
+
+  it("ne rattache pas au canal un brouillon sans prix", async () => {
+    const { client, operations, fetchImpl } = fakeShopify();
+    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft({
+      ...input,
+      estimate: { ...input.estimate, confidence: "low", suggestedPrice: null },
+    });
+    expect(draft.warning).toContain("cochez le canal");
+    expect(operations.some((o) => o.name === "Publish")).toBe(false);
+  });
+
   it("retrouve le brouillon du même dépôt Drive au lieu de le dupliquer", async () => {
     const { client, operations, fetchImpl } = fakeShopify({
       FindBySource: {
@@ -165,6 +201,7 @@ describe("ShopifyDraftCreator", () => {
     const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
 
     expect(draft).toMatchObject({ id: "gid://shopify/Product/7", created: false });
+    // Un produit existant n'est pas remis sur le canal : il a pu en être retiré volontairement.
     expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
     expect(operations[0]?.variables).toEqual({ query: 'tag:"drive-drive123"' });
   });
@@ -219,7 +256,7 @@ describe("buildMetafields", () => {
     expect(byKey.condition?.value).toBe("NEAR_MINT");
     expect(byKey.rarity_score?.value).toBe("64");
     expect(byKey.ai_confidence?.value).toBe("92");
-    expect(byKey.year?.value).toBe("1996");
+    expect(byKey.year?.value).toBe("1985");
     const comps = JSON.parse(byKey.market_comps?.value ?? "{}") as {
       median: number;
       references: { url: string }[];
@@ -276,5 +313,95 @@ describe("ShopifyProductPublisher", () => {
       "SHOPIFY_PUBLICATION_ID",
     );
     expect(operations.map((op) => op.name)).toEqual(["Publications"]);
+  });
+});
+
+describe("ShopifyCollections", () => {
+  function fakeGraphql(existing: string[]) {
+    const operations: { name: string; variables: Record<string, unknown> }[] =
+      [];
+    const shopify = {
+      storeDomain: "boutique.myshopify.com",
+      async query<T>(
+        query: string,
+        variables: Record<string, unknown> = {},
+      ): Promise<T> {
+        const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? "";
+        operations.push({ name, variables });
+        const responses: Record<string, unknown> = {
+          FindCollection: {
+            collections: {
+              nodes: existing.map((title) => ({ id: title, title })),
+            },
+          },
+          CreateCollection: {
+            collectionCreate: {
+              collection: { id: "gid://shopify/Collection/1" },
+              userErrors: [],
+            },
+          },
+          Publications: {
+            publications: {
+              nodes: [
+                {
+                  id: "gid://shopify/Publication/9",
+                  catalog: { title: "Online Store" },
+                },
+              ],
+            },
+          },
+          Publish: { publishablePublish: { userErrors: [] } },
+        };
+        return responses[name] as T;
+      },
+    };
+    return { shopify, operations };
+  }
+
+  it("crée et publie la collection automatique d'un propriétaire, une seule fois", async () => {
+    const { shopify, operations } = fakeGraphql([
+      "Collection de Mathieu et Léa",
+    ]);
+    const collections = new ShopifyCollections(shopify);
+
+    await collections.ensure(ownerCollection("Mathieu"));
+    await collections.ensure(ownerCollection("Mathieu"));
+
+    expect(operations.map((op) => op.name)).toEqual([
+      "FindCollection",
+      "CreateCollection",
+      "Publications",
+      "Publish",
+    ]);
+    expect(operations[1]?.variables.input).toEqual({
+      title: "Collection de Mathieu",
+      templateSuffix: "collectionneur",
+      ruleSet: {
+        appliedDisjunctively: false,
+        rules: [
+          {
+            column: "TAG",
+            relation: "EQUALS",
+            condition: "Collectionneur: Mathieu",
+          },
+          {
+            column: "VARIANT_INVENTORY",
+            relation: "GREATER_THAN",
+            condition: "0",
+          },
+        ],
+      },
+    });
+  });
+
+  it("publie sans la recréer une collection existante et n'ouvre pas de rayon « Autre »", async () => {
+    const { shopify, operations } = fakeGraphql(["Cobra"]);
+    await new ShopifyCollections(shopify).ensure({
+      title: "Cobra",
+      tag: "Cobra",
+    });
+    expect(operations.map((op) => op.name)).toEqual(["FindCollection", "Publications", "Publish"]);
+    expect(factionCollection("Autre")).toBeUndefined();
+    expect(allFactionCollections()).toHaveLength(15);
   });
 });

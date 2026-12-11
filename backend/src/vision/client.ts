@@ -11,6 +11,11 @@ export interface VisionClient {
   analyze(images: ProductImage[]): Promise<VisionAnalysis>;
 }
 
+/** Appel texte au même LLM, sans image : sert au tri des comparables de prix. */
+export interface TextLlm {
+  completeText(system: string, user: string): Promise<string>;
+}
+
 export interface LlmVisionOptions {
   apiKey: string;
   model?: string | undefined;
@@ -20,15 +25,23 @@ export interface LlmVisionOptions {
 const LLM_TIMEOUT_MS = 120_000;
 
 /** Base commune : une réponse mal formée est redemandée une fois avant d'échouer. */
-abstract class LlmVisionClient implements VisionClient {
-  protected abstract complete(images: ProductImage[]): Promise<string>;
+abstract class LlmVisionClient implements VisionClient, TextLlm {
+  protected abstract complete(images: ProductImage[], system: string, user: string): Promise<string>;
+
+  completeText(system: string, user: string): Promise<string> {
+    return this.complete([], system, user);
+  }
 
   async analyze(images: ProductImage[]): Promise<VisionAnalysis> {
     try {
-      return parseVisionResponse(await this.complete(images));
+      return parseVisionResponse(
+        await this.complete(images, VISION_SYSTEM_PROMPT, VISION_USER_PROMPT),
+      );
     } catch (error) {
       if (!(error instanceof VisionParseError)) throw error;
-      return parseVisionResponse(await this.complete(images));
+      return parseVisionResponse(
+        await this.complete(images, VISION_SYSTEM_PROMPT, VISION_USER_PROMPT),
+      );
     }
   }
 }
@@ -40,7 +53,7 @@ export class OpenAiVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[]): Promise<string> {
+  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
     const { apiKey, model, fetchImpl } = this.options;
     const body = await requestJson<{ choices?: { message?: { content?: string | null } }[] }>(
       "https://api.openai.com/v1/chat/completions",
@@ -51,11 +64,11 @@ export class OpenAiVisionClient extends LlmVisionClient {
           model: model ?? OpenAiVisionClient.DEFAULT_MODEL,
           response_format: { type: "json_object" },
           messages: [
-            { role: "system", content: VISION_SYSTEM_PROMPT },
+            { role: "system", content: system },
             {
               role: "user",
               content: [
-                { type: "text", text: VISION_USER_PROMPT },
+                { type: "text", text: user },
                 ...images.map((image) => ({
                   type: "image_url",
                   image_url: {
@@ -80,7 +93,7 @@ export class AnthropicVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[]): Promise<string> {
+  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
     const { apiKey, model, fetchImpl } = this.options;
     const body = await requestJson<{ content?: { type: string; text?: string }[] }>(
       "https://api.anthropic.com/v1/messages",
@@ -94,7 +107,7 @@ export class AnthropicVisionClient extends LlmVisionClient {
         body: JSON.stringify({
           model: model ?? AnthropicVisionClient.DEFAULT_MODEL,
           max_tokens: 2000,
-          system: VISION_SYSTEM_PROMPT,
+          system,
           messages: [
             {
               role: "user",
@@ -107,7 +120,7 @@ export class AnthropicVisionClient extends LlmVisionClient {
                     data: image.data.toString("base64"),
                   },
                 })),
-                { type: "text", text: VISION_USER_PROMPT },
+                { type: "text", text: user },
               ],
             },
           ],
@@ -139,12 +152,12 @@ export class GeminiVisionClient extends LlmVisionClient {
     super();
   }
 
-  protected async complete(images: ProductImage[]): Promise<string> {
+  protected async complete(images: ProductImage[], system: string, user: string): Promise<string> {
     const { apiKey, model, fetchImpl, endpoint = "ai-studio" } = this.options;
     const name = encodeURIComponent(model ?? GeminiVisionClient.DEFAULT_MODEL);
     // Gemini n'accepte pas les GIF : l'analyse se fait sur les autres photos du dépôt.
     const supported = images.filter((image) => image.mimeType !== "image/gif");
-    if (supported.length === 0) {
+    if (images.length > 0 && supported.length === 0) {
       throw new Error(
         "Gemini n'analyse pas les GIF : déposez une photo JPEG, PNG ou WebP.",
       );
@@ -160,7 +173,7 @@ export class GeminiVisionClient extends LlmVisionClient {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: VISION_SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: system }] },
           contents: [
             {
               role: "user",
@@ -171,7 +184,7 @@ export class GeminiVisionClient extends LlmVisionClient {
                     data: image.data.toString("base64"),
                   },
                 })),
-                { text: VISION_USER_PROMPT },
+                { text: user },
               ],
             },
           ],
