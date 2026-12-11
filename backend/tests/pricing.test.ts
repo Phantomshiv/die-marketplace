@@ -1053,6 +1053,10 @@ describe("véhicules et playsets", () => {
       )?.type,
     ).toBe("VEHICULE");
     expect(
+      judged("1989 VINTAGE ARAH NIGHT STORM VEHICLE NO FIGURE LOOSE 100% COMPLETE")
+        ?.type,
+    ).toBe("VEHICULE");
+    expect(
       judged("1989 VINTAGE ARAH NIGHT STORM LOOSE BOX ONLY 100% COMPLETE")
         ?.type,
     ).toBe("LOT");

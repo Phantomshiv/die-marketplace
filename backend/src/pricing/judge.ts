@@ -228,8 +228,9 @@ export function sellsOneVehicle(title: string): boolean {
   const flat = ` ${found.join(" ")} `;
   return (
     !found.some((word) => VEHICLE_LOT.has(word)) &&
-    ![...NOT_ONE_FIGURE_PHRASES, ...NOT_ONE_VEHICLE_PHRASES].some((phrase) =>
-      flat.includes(` ${phrase} `),
+    // « no figure » : un véhicule vendu sans son pilote reste un véhicule entier.
+    ![...NOT_ONE_FIGURE_PHRASES, ...NOT_ONE_VEHICLE_PHRASES].some(
+      (phrase) => phrase !== "no figure" && flat.includes(` ${phrase} `),
     )
   );
 }
