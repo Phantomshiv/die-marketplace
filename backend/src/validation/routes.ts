@@ -196,7 +196,8 @@ export function registerValidationRoutes(
           tone: action === "publish" ? "ok" : "error",
           confirm: {
             label: CONFIRMATIONS[action].label,
-            action: `/actions/${action}?token=${encodeURIComponent(token)}`,
+            // Relatif à la page : reste valable derrière un proxy avec préfixe de chemin.
+            action: `?token=${encodeURIComponent(token)}`,
           },
           links: [
             { label: "Ouvrir dans l'admin Shopify", url: product.adminUrl },
