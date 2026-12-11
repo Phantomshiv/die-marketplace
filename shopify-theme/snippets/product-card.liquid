@@ -1,0 +1,17 @@
+{% liquid
+  assign grade = card_product.metafields.retro.etat_grade.value | default: card_product.metafields.custom.condition.value
+  assign platform = card_product.metafields.retro.plateforme.value | default: card_product.vendor
+%}
+<article class="product-card{% unless card_product.available %} is-sold{% endunless %}">
+  <a class="product-image-link" href="{{ card_product.url }}" aria-label="{{ card_product.title | escape }}">
+    <div class="card-badges"><span class="badge {% unless card_product.available %}badge-sold{% endunless %}">{% if card_product.available %}{% render 'condition-label', grade: grade %}{% else %}Vendu · Zzz{% endif %}</span></div>
+    {% if card_product.featured_image %}
+      {{ card_product.featured_image | image_url: width: 700 | image_tag: loading: 'lazy', widths: '240, 360, 500, 700', sizes: '(min-width: 1000px) 25vw, (min-width: 650px) 33vw, 75vw', class: 'product-image', alt: card_product.featured_image.alt }}
+    {% else %}{{ 'product-1' | placeholder_svg_tag: 'product-image placeholder' }}{% endif %}
+    <span class="card-arrow">{% render 'icon', name: 'arrow' %}</span>
+    <img class="card-sprite" src="{{ 'sprite.svg' | asset_url }}" width="28" height="28" alt="" loading="lazy">
+  </a>
+  <div class="product-card-meta"><span>{{ platform | escape }}</span><span>Pièce unique</span></div>
+  <h3><a href="{{ card_product.url }}">{{ card_product.title | escape }}</a></h3>
+  <div class="card-price"><strong>{{ card_product.price | money }}</strong><span>{% if card_product.available %}<i></i> En stock{% else %}A trouvé sa collection{% endif %}</span></div>
+</article>
