@@ -138,8 +138,11 @@ export const server = createServer(async (req, res) => {
     if (checkout) content='<section class="wrap section-space content-page preview-checkout"><p class="eyebrow purple">MODE DÉMONSTRATION</p><h1>Votre inventaire est prêt.</h1><p>Le paiement Shopify n’est pas connecté à cet aperçu. Aucun achat ni débit ne peut avoir lieu.</p><p>En boutique, ce bouton ouvre le paiement sécurisé Shopify avec les options et frais de livraison.</p><a class="button button-purple" href="/cart">Revenir à mon inventaire</a></section>';
     else { const config=JSON.parse(await readFile(join(theme,'templates',`${template}.json`),'utf8')); for (const id of config.order) { const options=config.sections[id]; content += await section(options.type,id,options,context); } }
     let layout=await readFile(join(theme,'layout/theme.liquid'),'utf8');
-    for (const name of ['header','footer']) layout=layout.replace(`{% section '${name}' %}`,await section(name,name,{},context));
-    layout=layout.replace('<body ',`<body `);
+    // Rendered HTML is data, never Liquid source. In particular, search terms may contain {{ ... }}.
+    for (const name of ['header','footer']) {
+      context[`preview_${name}_html`]=await section(name,name,{},context);
+      layout=layout.replace(`{% section '${name}' %}`,`{{ preview_${name}_html }}`);
+    }
     const html=await engine.parseAndRender(layout,{...context,content_for_layout:content},{globals:context});
     return send(code,html.replace(/(<body[^>]*>)/,`$1${notice}`));
   } catch (error) { console.error(error); send(500,'Erreur de prévisualisation. Consultez le terminal.','text/plain'); }

@@ -39,6 +39,11 @@ test('browser multipart product form is accepted with its condition property', a
   const response=await get('/cart/add.js',{method:'POST',headers:{Cookie:cookie},body:form});
   assert.equal(response.status,200); const cart=await response.json(); assert.equal(cart.total_price,8990); assert.equal(cart.items[0].properties['État'],'Très bon état');
 });
+test('visitor input is never evaluated as Liquid source by the layout', async () => {
+  const payload='{{ 7 | times: 7 }}';
+  const html=await (await get(`/search?q=${encodeURIComponent(payload)}`)).text();
+  assert.ok(html.includes('value="{{ 7 | times: 7 }}"')); assert.ok(!html.includes('value="49"'));
+});
 test('structured data has a numeric EUR offer and does not mistake mint for new', async () => {
   const html=await (await get('/products/game-boy-color-collection')).text();
   const json=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
