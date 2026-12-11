@@ -61,13 +61,20 @@ export class SerpApiEbaySource implements PriceSource {
       api_key: apiKey,
     });
     const body = await requestJson<{
-      organic_results?: { title?: string; link?: string; price?: SerpApiPrice }[];
+      organic_results?: {
+        title?: string;
+        link?: string;
+        price?: SerpApiPrice;
+        buying_format?: string;
+      }[];
     }>(
       `https://serpapi.com/search.json?${params}`,
       {},
       { service: "SerpApi", ...(fetchImpl ? { fetchImpl } : {}) },
     );
     return (body.organic_results ?? [])
+      // Une enchère en cours affiche la dernière mise, pas un prix de vente.
+      .filter((result) => result.buying_format !== "auction")
       .map((result) => ({
         title: result.title ?? "",
         price: result.price?.extracted ?? result.price?.from?.extracted ?? Number.NaN,

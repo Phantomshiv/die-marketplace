@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Comparable } from "../src/domain.js";
 import {
   computeEstimate,
@@ -7,6 +7,7 @@ import {
   NoComparablesError,
   removeOutliers,
 } from "../src/pricing/engine.js";
+import { SerpApiEbaySource } from "../src/pricing/sources.js";
 import { FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
 
 function comparable(price: number, overrides: Partial<Comparable> = {}): Comparable {
@@ -109,5 +110,39 @@ describe("createPricingEngine", () => {
 
     const allBroken = createPricingEngine({ sources: [broken], currency: "EUR" });
     await expect(allBroken.estimate("Pokémon Rouge", "GOOD")).rejects.toThrow("panne");
+  });
+
+  it("ignore les enchères en cours des annonces eBay de SerpApi", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          organic_results: [
+            {
+              title: "Game Boy",
+              link: "https://www.ebay.fr/itm/1",
+              price: { extracted: 90 },
+              buying_format: "buy_it_now",
+            },
+            {
+              title: "Game Boy",
+              link: "https://www.ebay.fr/itm/2",
+              price: { extracted: 3.5 },
+              buying_format: "auction",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const source = new SerpApiEbaySource({
+      apiKey: "cle",
+      marketplaceId: "EBAY_FR",
+      currency: "EUR",
+      fetchImpl,
+    });
+
+    const comparables = await source.search("game boy");
+    expect(comparables.map((c) => [c.price, c.kind])).toEqual([[90, "active"]]);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain("show_only");
   });
 });
