@@ -1,4 +1,5 @@
-import type { Comparable, Condition, PriceEstimate } from "../domain.js";
+import type { Comparable, Condition, PriceEstimate, PricingTarget } from "../domain.js";
+import { isValidComparable, namesCharacter, type ComparableJudge } from "./judge.js";
 import type { PriceSource } from "./sources.js";
 
 /** Coefficient appliqué au prix médian selon l'état évalué par l'IA. */
@@ -13,18 +14,13 @@ export const CONDITION_COEFFICIENTS: Record<Condition, number> = {
 /** Un prix demandé dépasse en général le prix réellement payé. */
 export const ASKING_PRICE_DISCOUNT = 0.1;
 
-const MIN_COMPARABLES = 3;
+/** En dessous, la fiche est signalée « faible confiance » et ne reçoit aucun prix. */
+export const MIN_COMPARABLES = 3;
 /** En dessous de ce nombre de ventes réussies, les annonces actives complètent l'échantillon. */
 const MIN_SOLD_SAMPLE = 5;
 
-export class NoComparablesError extends Error {
-  constructor(query: string, found: number) {
-    super(
-      `Pas assez de comparables pour « ${query} » (${found} trouvé(s), ${MIN_COMPARABLES} requis).`,
-    );
-    this.name = "NoComparablesError";
-  }
-}
+/** Nombre maximal d'annonces soumises au tri par requête. */
+const MAX_JUDGED = 60;
 
 function quantile(sorted: number[], q: number): number {
   const position = (sorted.length - 1) * q;
@@ -45,28 +41,6 @@ export function removeOutliers(comparables: Comparable[]): Comparable[] {
   return comparables.filter((c) => c.price >= q1 - margin && c.price <= q3 + margin);
 }
 
-const STOP_WORDS = new Set(["the", "and", "les", "des", "une", "pour", "avec", "sur"]);
-
-function tokens(text: string): string[] {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
-}
-
-/** Garde les annonces dont le titre reprend au moins la moitié des mots de la requête. */
-export function filterRelevant(query: string, comparables: Comparable[]): Comparable[] {
-  const wanted = [...new Set(tokens(query))];
-  if (wanted.length === 0) return comparables;
-  return comparables.filter((comparable) => {
-    const title = new Set(tokens(comparable.title));
-    const hits = wanted.filter((token) => title.has(token)).length;
-    return hits / wanted.length >= 0.5;
-  });
-}
-
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -83,19 +57,13 @@ function listingKey(url: string): string {
   return ebayItem ? `ebay:${ebayItem}` : url;
 }
 
-function dedupe(comparables: Comparable[]): Comparable[] {
-  const seen = new Set<string>();
-  return comparables.filter((c) => {
-    const key = listingKey(c.url);
-    return !seen.has(key) && Boolean(seen.add(key));
-  });
-}
-
 export function computeEstimate(
   comparables: Comparable[],
   condition: Condition,
   currency: string,
+  rejectedCount = 0,
 ): PriceEstimate {
+  const enough = comparables.length >= MIN_COMPARABLES;
   const kept = removeOutliers(comparables);
   const prices = kept.map((c) => c.price).sort((a, b) => a - b);
   const median = quantile(prices, 0.5);
@@ -109,55 +77,87 @@ export function computeEstimate(
     )
     .slice(0, 3);
   return {
+    confidence: enough ? "ok" : "low",
     currency,
     low: round2(prices[0] ?? 0),
     median: round2(median),
     high: round2(prices.at(-1) ?? 0),
     conditionCoefficient: coefficient,
     askingPriceDiscount,
-    suggestedPrice: roundPrice(median * coefficient * (1 - askingPriceDiscount)),
+    suggestedPrice: enough ? roundPrice(median * coefficient * (1 - askingPriceDiscount)) : null,
     sampleSize: kept.length,
+    rejectedCount,
     references,
   };
 }
 
 export interface PricingEngineOptions {
   sources: PriceSource[];
+  judge: ComparableJudge;
   currency: string;
   onSourceError?: (source: string, error: unknown) => void;
 }
 
 export interface PricingEngine {
-  estimate(query: string, condition: Condition): Promise<PriceEstimate>;
+  estimate(target: PricingTarget): Promise<PriceEstimate>;
+}
+
+/** Requête de secours, plus large : le tri écarte ensuite ce qui n'est pas la même figurine. */
+function fallbackQuery(target: PricingTarget): string {
+  return ["GI Joe", target.character, target.year ?? ""].filter(Boolean).join(" ");
 }
 
 /**
- * Interroge toutes les sources ; les ventes réussies priment, les annonces actives ne servent
- * qu'à compléter un échantillon trop petit. Une source en panne n'arrête pas les autres.
+ * Ne retient que les annonces de la même figurine (personnage, version, conditionnement) ;
+ * pièces, accessoires, véhicules, lots et autres personnages sont écartés. Avec moins de
+ * MIN_COMPARABLES annonces valides, l'estimation revient sans prix (`confidence: "low"`).
+ * Les ventes réussies priment sur les annonces actives. Une source en panne n'arrête pas les autres.
  */
 export function createPricingEngine(options: PricingEngineOptions): PricingEngine {
-  return {
-    async estimate(query, condition) {
-      const settled = await Promise.allSettled(
-        options.sources.map((source) => source.search(query)),
-      );
-      const all: Comparable[] = [];
-      const failures: unknown[] = [];
-      settled.forEach((result, index) => {
-        if (result.status === "fulfilled") {
-          all.push(...result.value);
-        } else {
-          failures.push(result.reason);
-          options.onSourceError?.(options.sources[index]?.name ?? "?", result.reason);
-        }
-      });
-      if (failures.length === options.sources.length && failures.length > 0) throw failures[0];
+  async function search(query: string): Promise<Comparable[]> {
+    const settled = await Promise.allSettled(options.sources.map((source) => source.search(query)));
+    const all: Comparable[] = [];
+    const failures: unknown[] = [];
+    settled.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        all.push(...result.value);
+      } else {
+        failures.push(result.reason);
+        options.onSourceError?.(options.sources[index]?.name ?? "?", result.reason);
+      }
+    });
+    if (failures.length === options.sources.length && failures.length > 0) throw failures[0];
+    return all;
+  }
 
-      const relevant = dedupe(filterRelevant(query, all));
-      const sold = relevant.filter((c) => c.kind === "sold");
-      const sample = sold.length >= MIN_SOLD_SAMPLE ? sold : relevant;
-      if (sample.length < MIN_COMPARABLES) throw new NoComparablesError(query, sample.length);
-      return computeEstimate(sample, condition, options.currency);
+  return {
+    async estimate(target) {
+      const seen = new Set<string>();
+      const valid: Comparable[] = [];
+      let rejected = 0;
+      for (const query of new Set([target.query, fallbackQuery(target)])) {
+        const fresh = (await search(query)).filter((c) => {
+          const key = listingKey(c.url);
+          return !seen.has(key) && Boolean(seen.add(key));
+        });
+        const named = fresh.filter((c) => namesCharacter(target.character, c.title));
+        const candidates = named.slice(0, MAX_JUDGED);
+        const judgements = await options.judge.judge(
+          target,
+          candidates.map((c) => c.title),
+        );
+        const kept = candidates.filter((c, index) => {
+          const judgement = judgements[index];
+          return judgement !== undefined && isValidComparable(target, c, judgement);
+        });
+        valid.push(...kept);
+        rejected += fresh.length - kept.length;
+        if (valid.length >= MIN_COMPARABLES) break;
+      }
+
+      const sold = valid.filter((c) => c.kind === "sold");
+      const sample = sold.length >= MIN_SOLD_SAMPLE ? sold : valid;
+      return computeEstimate(sample, target.condition, options.currency, rejected);
     },
   };
 }

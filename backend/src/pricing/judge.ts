@@ -1,0 +1,125 @@
+import { z } from "zod";
+import { PACKAGINGS, type Comparable, type Packaging, type PricingTarget } from "../domain.js";
+import type { TextLlm } from "../vision/client.js";
+
+/** Ce que dit le titre d'une annonce, comparé à la figurine à chiffrer. */
+export interface Judgement {
+  /** FIGURINE : une seule figurine. Tout le reste (pièce, accessoire, véhicule, lot…) est écarté. */
+  type: "FIGURINE" | "PIECE_OU_ACCESSOIRE" | "VEHICULE" | "LOT" | "AUTRE";
+  samePersonnage: boolean;
+  sameVersion: boolean;
+  packaging: Packaging;
+  /** Annoncée cassée, incomplète ou pour pièces. */
+  damaged: boolean;
+}
+
+export interface ComparableJudge {
+  /** Un jugement par titre, dans le même ordre. */
+  judge(target: PricingTarget, titles: string[]): Promise<Judgement[]>;
+}
+
+function tokens(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** Garde-fou sans LLM : le titre doit nommer le personnage (« Storm Shadow » ou « Stormshadow »). */
+export function namesCharacter(character: string, title: string): boolean {
+  const wanted = tokens(character);
+  if (wanted.length === 0) return false;
+  const words = tokens(title);
+  return wanted.every((word) => words.includes(word)) || words.includes(wanted.join(""));
+}
+
+/** Même figurine, même version, même conditionnement ; ni pièce, ni véhicule, ni lot, ni exemplaire abîmé. */
+export function isValidComparable(
+  target: PricingTarget,
+  comparable: Comparable,
+  judgement: Judgement,
+): boolean {
+  return (
+    namesCharacter(target.character, comparable.title) &&
+    judgement.type === "FIGURINE" &&
+    judgement.samePersonnage &&
+    judgement.sameVersion &&
+    judgement.packaging === target.packaging &&
+    // Une figurine complète en bon état ne se compare pas à un exemplaire cassé ou incomplet.
+    (!judgement.damaged || target.condition === "POOR" || (!target.complete && target.packaging === "LOOSE"))
+  );
+}
+
+export const JUDGE_SYSTEM_PROMPT = `Tu tries des annonces de vente pour chiffrer une figurine G.I. Joe précise.
+Pour chaque titre d'annonce numéroté, dis ce que l'annonce vend réellement, d'après son titre seul.
+Réponds uniquement par un objet JSON : { "annonces": [ { "i": number, "type": "FIGURINE" | "PIECE_OU_ACCESSOIRE" | "VEHICULE" | "LOT" | "AUTRE", "meme_personnage": boolean, "meme_version": boolean, "conditionnement": "SCELLE" | "BOITE" | "LOOSE", "abime": boolean } ] }
+- type : FIGURINE seulement si l'annonce vend UNE figurine entière. Une arme, un casque, un sac, une pièce détachée, une carte ou un blister vide, une fiche : PIECE_OU_ACCESSOIRE. Un véhicule ou un morceau de véhicule, même vendu avec son pilote : VEHICULE. Plusieurs figurines : LOT. Tout autre objet : AUTRE.
+- meme_personnage : le titre nomme le même personnage que la figurine cible.
+- meme_version : même version que la cible. La version se reconnaît au numéro (v1, v2), à l'année ou à la sous-équipe (Tiger Force, Python Patrol…). true seulement si le titre le confirme par au moins un de ces indices et n'en contredit aucun. Une réédition moderne (25th Anniversary, Classified, Retro…) n'est jamais la même version qu'une figurine vintage.
+- conditionnement : SCELLE si le titre dit MOC, MOSC, sous blister, sur carte scellée, neuf scellé, MISB ; BOITE si l'emballage est ouvert mais fourni (CIB, complet en boîte, avec sa carte, avec boîte) ; sinon LOOSE.
+- abime : le titre dit cassé, incomplet, pour pièces, à restaurer, ou signale une pièce manquante.
+Dans le doute, réponds false : une annonce douteuse ne doit pas servir de comparable.`;
+
+export function judgeUserPrompt(target: PricingTarget, titles: string[]): string {
+  const cible = [
+    `personnage : ${target.character}`,
+    `version : ${target.version === null ? "inconnue" : `v${target.version}`}`,
+    `année : ${target.year ?? "inconnue"}`,
+    `sous-équipe : ${target.faction}`,
+    `conditionnement : ${target.packaging}`,
+  ].join(", ");
+  return `Figurine cible : ${cible}.\nAnnonces :\n${titles.map((title, i) => `${i}. ${title}`).join("\n")}`;
+}
+
+const answerSchema = z.object({
+  annonces: z.array(
+    z.object({
+      i: z.coerce.number().int(),
+      type: z.enum(["FIGURINE", "PIECE_OU_ACCESSOIRE", "VEHICULE", "LOT", "AUTRE"]).catch("AUTRE"),
+      meme_personnage: z.boolean().catch(false),
+      meme_version: z.boolean().catch(false),
+      conditionnement: z.enum(PACKAGINGS).catch("LOOSE"),
+      abime: z.boolean().catch(false),
+    }),
+  ),
+});
+
+/** Une annonce que le LLM n'a pas jugée est écartée. */
+const UNJUDGED: Judgement = {
+  type: "AUTRE",
+  samePersonnage: false,
+  sameVersion: false,
+  packaging: "LOOSE",
+  damaged: false,
+};
+
+export function parseJudgeResponse(text: string, count: number): Judgement[] {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("Tri des comparables : réponse du LLM sans JSON.");
+  const parsed = answerSchema.parse(JSON.parse(text.slice(start, end + 1)));
+  const result: Judgement[] = Array.from({ length: count }, () => UNJUDGED);
+  for (const row of parsed.annonces) {
+    if (row.i < 0 || row.i >= count) continue;
+    result[row.i] = {
+      type: row.type,
+      samePersonnage: row.meme_personnage,
+      sameVersion: row.meme_version,
+      packaging: row.conditionnement,
+      damaged: row.abime,
+    };
+  }
+  return result;
+}
+
+export class LlmComparableJudge implements ComparableJudge {
+  constructor(private readonly llm: TextLlm) {}
+
+  async judge(target: PricingTarget, titles: string[]): Promise<Judgement[]> {
+    if (titles.length === 0) return [];
+    const text = await this.llm.completeText(JUDGE_SYSTEM_PROMPT, judgeUserPrompt(target, titles));
+    return parseJudgeResponse(text, titles.length);
+  }
+}

@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Comparable } from "../src/domain.js";
+import type { Comparable, PricingTarget } from "../src/domain.js";
+import { computeEstimate, createPricingEngine, removeOutliers } from "../src/pricing/engine.js";
 import {
-  computeEstimate,
-  createPricingEngine,
-  filterRelevant,
-  NoComparablesError,
-  removeOutliers,
-} from "../src/pricing/engine.js";
+  isValidComparable,
+  judgeUserPrompt,
+  LlmComparableJudge,
+  namesCharacter,
+  parseJudgeResponse,
+  type Judgement,
+} from "../src/pricing/judge.js";
 import { SerpApiEbaySource } from "../src/pricing/sources.js";
-import { FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
+import { FakeJudge, FakePriceSource, sampleComparables } from "../src/testing/fakes.js";
 
 function comparable(price: number, overrides: Partial<Comparable> = {}): Comparable {
   return {
@@ -33,13 +35,111 @@ describe("removeOutliers", () => {
   });
 });
 
-describe("filterRelevant", () => {
-  it("écarte les annonces sans rapport avec la requête", () => {
-    const kept = filterRelevant("GI Joe Snake Eyes 1985", [
-      comparable(60),
-      comparable(9, { title: "Coque iPhone Pikachu" }),
+const SNAKE_EYES: PricingTarget = {
+  query: "GI Joe Snake Eyes v2 1985 complet",
+  character: "Snake Eyes",
+  version: 2,
+  year: 1985,
+  faction: "G.I. Joe",
+  packaging: "LOOSE",
+  complete: true,
+  condition: "GOOD",
+};
+/** Le cas signalé : une Dusty v2 Tiger Force sous blister, chiffrée 14 € sur des pièces détachées. */
+const DUSTY_MOC: PricingTarget = {
+  query: "GI Joe Dusty v2 Tiger Force 1988 MOC",
+  character: "Dusty",
+  version: 2,
+  year: 1988,
+  faction: "Tiger Force",
+  packaging: "SCELLE",
+  complete: true,
+  condition: "NEAR_MINT",
+};
+const SAME_FIGURE: Judgement = {
+  type: "FIGURINE",
+  samePersonnage: true,
+  sameVersion: true,
+  packaging: "LOOSE",
+  damaged: false,
+};
+
+function engineFor(comparables: Comparable[] | Error, judge = new FakeJudge()) {
+  return createPricingEngine({
+    sources: [new FakePriceSource(comparables)],
+    judge,
+    currency: "EUR",
+  });
+}
+
+describe("isValidComparable", () => {
+  const listing = comparable(60, { title: "GI Joe Snake Eyes v2 1985" });
+  const valid = (target: PricingTarget, judgement: Partial<Judgement>, title = listing.title) =>
+    isValidComparable(target, { ...listing, title }, { ...SAME_FIGURE, ...judgement });
+
+  it("retient la même figurine, dans la même version et le même conditionnement", () => {
+    expect(valid(SNAKE_EYES, {})).toBe(true);
+  });
+
+  it("écarte un autre personnage, même si le tri le laisse passer", () => {
+    expect(valid(SNAKE_EYES, { samePersonnage: false })).toBe(false);
+    expect(valid(SNAKE_EYES, {}, "GI Joe Lifeline v2 Tiger Force 1988")).toBe(false);
+    expect(namesCharacter("Storm Shadow", "GI JOE STORMSHADOW 1984")).toBe(true);
+  });
+
+  it("écarte une autre version du même personnage", () => {
+    expect(valid(SNAKE_EYES, { sameVersion: false })).toBe(false);
+  });
+
+  it("écarte pièces détachées, accessoires, véhicules, lots et autres objets", () => {
+    for (const type of ["PIECE_OU_ACCESSOIRE", "VEHICULE", "LOT", "AUTRE"] as const) {
+      expect(valid(SNAKE_EYES, { type })).toBe(false);
+    }
+  });
+
+  it("ne mélange pas scellé (MOC), en boîte (CIB) et loose", () => {
+    expect(valid(SNAKE_EYES, { packaging: "SCELLE" })).toBe(false);
+    expect(valid(SNAKE_EYES, { packaging: "BOITE" })).toBe(false);
+    expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "LOOSE" })).toBe(false);
+    expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "BOITE" })).toBe(false);
+    expect(valid({ ...SNAKE_EYES, packaging: "BOITE" }, { packaging: "BOITE" })).toBe(true);
+    expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "SCELLE" })).toBe(true);
+  });
+
+  it("n'accepte un exemplaire cassé ou incomplet que pour une figurine elle-même abîmée ou incomplète", () => {
+    expect(valid(SNAKE_EYES, { damaged: true })).toBe(false);
+    expect(valid({ ...SNAKE_EYES, condition: "POOR" }, { damaged: true })).toBe(true);
+    expect(valid({ ...SNAKE_EYES, complete: false }, { damaged: true })).toBe(true);
+  });
+});
+
+describe("LlmComparableJudge", () => {
+  it("décrit la cible et numérote les annonces, puis relit la réponse dans l'ordre", async () => {
+    const completeText = vi.fn().mockResolvedValue(
+      'Voici : {"annonces":[{"i":1,"type":"PIECE_OU_ACCESSOIRE","meme_personnage":false,"meme_version":false,"conditionnement":"LOOSE","abime":false},{"i":0,"type":"FIGURINE","meme_personnage":true,"meme_version":true,"conditionnement":"SCELLE","abime":false}]}',
+    );
+    const judgements = await new LlmComparableJudge({ completeText }).judge(DUSTY_MOC, [
+      "GI Joe Dusty v2 Tiger Force 1988 MOC",
+      "GI JOE - TIGER FLY - GUN CANNON",
     ]);
-    expect(kept.map((c) => c.price)).toEqual([60]);
+    expect(completeText.mock.calls[0]?.[1]).toBe(
+      judgeUserPrompt(DUSTY_MOC, ["GI Joe Dusty v2 Tiger Force 1988 MOC", "GI JOE - TIGER FLY - GUN CANNON"]),
+    );
+    expect(completeText.mock.calls[0]?.[1]).toContain("personnage : Dusty, version : v2, année : 1988");
+    expect(judgements.map((j) => j.type)).toEqual(["FIGURINE", "PIECE_OU_ACCESSOIRE"]);
+    expect(judgements[0]?.packaging).toBe("SCELLE");
+  });
+
+  it("écarte une annonce que le LLM n'a pas jugée ou a mal décrite", () => {
+    const judgements = parseJudgeResponse(
+      '{"annonces":[{"i":0,"type":"???","meme_personnage":"oui"},{"i":7,"type":"FIGURINE"}]}',
+      2,
+    );
+    expect(judgements).toEqual([
+      { type: "AUTRE", samePersonnage: false, sameVersion: false, packaging: "LOOSE", damaged: false },
+      { type: "AUTRE", samePersonnage: false, sameVersion: false, packaging: "LOOSE", damaged: false },
+    ]);
+    expect(() => parseJudgeResponse("désolé", 1)).toThrow("sans JSON");
   });
 });
 
@@ -91,30 +191,75 @@ describe("computeEstimate", () => {
 
 describe("createPricingEngine", () => {
   it("privilégie les ventes réussies quand elles sont assez nombreuses", async () => {
-    const engine = createPricingEngine({ sources: [new FakePriceSource()], currency: "EUR" });
-    const estimate = await engine.estimate("GI Joe Snake Eyes 1985 complet", "NEAR_MINT");
-    expect(estimate).toMatchObject({ low: 58, median: 67.5, high: 79, sampleSize: 6 });
+    const estimate = await engineFor(sampleComparables()).estimate({
+      ...SNAKE_EYES,
+      condition: "NEAR_MINT",
+    });
+    expect(estimate).toMatchObject({
+      confidence: "ok",
+      low: 58,
+      median: 67.5,
+      high: 79,
+      sampleSize: 6,
+    });
     expect(estimate.suggestedPrice).toBe(74);
     expect(estimate.references).toHaveLength(3);
     expect(estimate.references.every((c) => c.kind === "sold")).toBe(true);
   });
 
   it("complète avec les annonces actives quand les ventes manquent", async () => {
-    const source = new FakePriceSource([
-      comparable(60),
-      comparable(70),
-      comparable(80, { kind: "active" }),
-    ]);
-    const engine = createPricingEngine({ sources: [source], currency: "EUR" });
-    expect((await engine.estimate("GI Joe Snake Eyes", "GOOD")).sampleSize).toBe(3);
+    const engine = engineFor([comparable(60), comparable(70), comparable(80, { kind: "active" })]);
+    expect((await engine.estimate(SNAKE_EYES)).sampleSize).toBe(3);
   });
 
-  it("échoue quand il y a moins de 3 comparables", async () => {
-    const engine = createPricingEngine({
-      sources: [new FakePriceSource(sampleComparables().slice(0, 2))],
-      currency: "EUR",
-    });
-    await expect(engine.estimate("GI Joe Snake Eyes", "GOOD")).rejects.toThrow(NoComparablesError);
+  it("ne chiffre pas une Dusty MOC sur des pièces, un véhicule ou un autre personnage", async () => {
+    const listing = (title: string, price: number) =>
+      comparable(price, { title, kind: "active", url: `https://www.ebay.fr/itm/${price * 100}` });
+    const source = new FakePriceSource([
+      listing("GI JOE - TIGER FLY - TIGER FORCE - GUN CANNON - HASBRO - 1988", 12.9),
+      listing("HASBRO GI JOE Armes et pièces - 1988 Tiger Force Tiger Cat - Haut du", 14.95),
+      listing("HASBRO GI JOE - 1988 Tiger Force Lifeline v2 - Entrejambe cassé vintage", 13.95),
+      listing("GI Joe Dusty v2 Tiger Force 1988 loose complet", 35),
+      listing("GI Joe Dusty v1 1985 MOC", 300),
+      listing("GI Joe Dusty Tiger Force 1988 sac à dos", 8),
+      listing("GI Joe Dusty v2 Tiger Force 1988 MOC sous blister", 620),
+    ]);
+    const judge = new FakeJudge();
+    const estimate = await createPricingEngine({ sources: [source], judge, currency: "EUR" }).estimate(
+      DUSTY_MOC,
+    );
+
+    expect(estimate).toMatchObject({ confidence: "low", suggestedPrice: null, sampleSize: 1 });
+    expect(estimate.references.map((c) => c.price)).toEqual([620]);
+    expect(estimate.rejectedCount).toBe(6);
+    // Les annonces qui ne nomment pas Dusty ne sont même pas soumises au tri.
+    expect(judge.calls[0]).toHaveLength(4);
+    // Faute de comparables, une requête plus large est tentée avant de renoncer.
+    expect(source.queries).toEqual(["GI Joe Dusty v2 Tiger Force 1988 MOC", "GI Joe Dusty 1988"]);
+  });
+
+  it("chiffre une figurine scellée sur ses seuls comparables scellés", async () => {
+    const listing = (title: string, price: number) =>
+      comparable(price, { title, kind: "active", url: `https://www.ebay.fr/itm/${price}` });
+    const estimate = await engineFor([
+      listing("GI Joe Dusty v2 Tiger Force 1988 MOC", 560),
+      listing("GI Joe Dusty Tiger Force 1988 sous blister", 600),
+      listing("GI Joe Dusty v2 1988 MOSC", 640),
+      listing("GI Joe Dusty v2 Tiger Force 1988 loose", 30),
+      listing("GI Joe Dusty v2 Tiger Force CIB", 90),
+    ]).estimate({ ...DUSTY_MOC, condition: "GOOD" });
+    expect(estimate).toMatchObject({ confidence: "ok", low: 560, median: 600, high: 640, sampleSize: 3 });
+    expect(estimate.suggestedPrice).toBe(540);
+  });
+
+  it("ne propose aucun prix avec moins de 3 comparables valides", async () => {
+    const estimate = await engineFor(sampleComparables().slice(0, 2)).estimate(SNAKE_EYES);
+    expect(estimate).toMatchObject({ confidence: "low", suggestedPrice: null, sampleSize: 2 });
+  });
+
+  it("échoue quand le tri des comparables est indisponible, plutôt que de chiffrer sans tri", async () => {
+    const engine = engineFor(sampleComparables(), new FakeJudge(new Error("LLM indisponible")));
+    await expect(engine.estimate(SNAKE_EYES)).rejects.toThrow("LLM indisponible");
   });
 
   it("continue quand une source est en panne, échoue quand toutes le sont", async () => {
@@ -122,26 +267,23 @@ describe("createPricingEngine", () => {
     const broken = new FakePriceSource(new Error("panne"));
     const engine = createPricingEngine({
       sources: [broken, new FakePriceSource()],
+      judge: new FakeJudge(),
       currency: "EUR",
       onSourceError: (source) => errors.push(source),
     });
-    await expect(engine.estimate("GI Joe Snake Eyes 1985 complet", "GOOD")).resolves.toBeDefined();
+    await expect(engine.estimate(SNAKE_EYES)).resolves.toMatchObject({ confidence: "ok" });
     expect(errors).toHaveLength(1);
 
-    const allBroken = createPricingEngine({ sources: [broken], currency: "EUR" });
-    await expect(allBroken.estimate("GI Joe Snake Eyes", "GOOD")).rejects.toThrow("panne");
+    await expect(engineFor(new Error("panne")).estimate(SNAKE_EYES)).rejects.toThrow("panne");
   });
 
   it("compte une seule fois une annonce eBay vue par deux sources", async () => {
-    const source = new FakePriceSource([
-      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/111?_skw=pokemon" }),
-      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/pokemon-rouge/111" }),
+    const engine = engineFor([
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/111?_skw=snake" }),
+      comparable(60, { kind: "active", url: "https://www.ebay.fr/itm/snake-eyes/111" }),
       comparable(70, { kind: "active", url: "https://www.ebay.fr/itm/222" }),
     ]);
-    const engine = createPricingEngine({ sources: [source], currency: "EUR" });
-    await expect(engine.estimate("GI Joe Snake Eyes 1985", "GOOD")).rejects.toBeInstanceOf(
-      NoComparablesError,
-    );
+    expect(await engine.estimate(SNAKE_EYES)).toMatchObject({ confidence: "low", sampleSize: 2 });
   });
 
   it("ignore les enchères en cours des annonces eBay de SerpApi", async () => {

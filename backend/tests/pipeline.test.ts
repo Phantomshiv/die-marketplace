@@ -4,6 +4,7 @@ import { runOnce, type PipelineDeps } from "../src/pipeline/pipeline.js";
 import { createPricingEngine } from "../src/pricing/engine.js";
 import {
   FakeDraftCreator,
+  FakeJudge,
   FakePriceSource,
   FakeVision,
   SAMPLE_ANALYSIS,
@@ -22,7 +23,11 @@ async function setup(overrides: Partial<PipelineDeps> = {}) {
     drive,
     folders,
     vision,
-    pricing: createPricingEngine({ sources: [new FakePriceSource()], currency: "EUR" }),
+    pricing: createPricingEngine({
+      sources: [new FakePriceSource()],
+      judge: new FakeJudge(),
+      currency: "EUR",
+    }),
     drafts,
     ...overrides,
   };

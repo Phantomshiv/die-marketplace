@@ -1,4 +1,9 @@
-import type { PipelineResult, ProductImage } from "../domain.js";
+import type {
+  PipelineResult,
+  PricingTarget,
+  ProductImage,
+  VisionAnalysis,
+} from "../domain.js";
 import {
   archiveFailed,
   archiveProcessed,
@@ -46,6 +51,27 @@ export type ItemOutcome =
   | { status: "processed"; item: InboxItem; result: PipelineResult }
   | { status: "failed"; item: InboxItem; error: Error };
 
+/** À défaut de `personnage`, le nom de code est repris de `nom_objet` sans sa version : « Dusty (v2) » -> « Dusty ». */
+export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
+  const character =
+    analysis.personnage ||
+    analysis.nom_objet
+      .replace(/\(.*?\)/g, " ")
+      .replace(/\bv\d+\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return {
+    query: analysis.requete_marche,
+    character,
+    version: analysis.version,
+    year: analysis.annee_estimee,
+    faction: analysis.categorie,
+    packaging: analysis.conditionnement,
+    complete: analysis.accessoires.complet,
+    condition: analysis.etat,
+  };
+}
+
 type Step = "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
 
 function toError(value: unknown): Error {
@@ -84,7 +110,7 @@ export async function analyzeItem(
   }
 
   onStep("pricing");
-  const estimate = await deps.pricing.estimate(analysis.requete_marche, analysis.etat);
+  const estimate = await deps.pricing.estimate(pricingTarget(analysis));
 
   onStep("shopify");
   const sku = generateSku({

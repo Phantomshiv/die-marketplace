@@ -105,6 +105,15 @@ export class ValidationService {
           reasons[product.status] ?? "Ce produit n'est plus un brouillon.",
       };
     }
+    if (action === "publish" && !(product.price > 0)) {
+      return {
+        kind: "noop",
+        action,
+        product,
+        reason:
+          "Cette fiche n'a pas de prix : trop peu de comparables fiables ont été trouvés. Saisissez un prix dans l'admin Shopify, puis publiez.",
+      };
+    }
     const updated =
       action === "publish"
         ? await this.publisher.publish(productId)

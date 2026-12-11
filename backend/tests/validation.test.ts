@@ -165,6 +165,26 @@ describe("e-mail de validation", () => {
     expect(email.html).not.toContain("border:2px solid #b13e53");
   });
 
+  it("signale la faible confiance et ne propose aucun prix quand les comparables manquent", () => {
+    const low = computeEstimate(sampleComparables().slice(0, 1), "NEAR_MINT", "EUR", 12);
+    const flagged = buildValidationEmail({
+      from: "boutique@example.com",
+      to: "admin@example.com",
+      result: { ...result, estimate: low, listing: buildListing(SAMPLE_ANALYSIS, low, "SKU") },
+      links,
+      mainImage: image,
+      ttlHours: 72,
+    });
+    for (const body of [flagged.html, flagged.text]) {
+      expect(body).toContain("Prix à définir");
+      expect(body).toContain("Faible confiance");
+      expect(body).toContain("12 annonce(s) écartée(s)");
+      expect(body).not.toContain("prix suggéré");
+    }
+    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").tags).toContain("Prix à vérifier");
+    expect(buildListing(SAMPLE_ANALYSIS, low, "SKU").descriptionHtml).not.toContain("Notre estimation");
+  });
+
   it("échappe le texte venu de l'analyse", () => {
     const hostile = buildValidationEmail({
       from: "boutique@example.com",
@@ -269,6 +289,15 @@ describe("endpoints d'action", () => {
     const reject = await app.inject({ method: "POST", url: path("reject") });
     expect(reject.body).toContain("déjà en ligne");
     expect(publisher.products.get(PRODUCT_ID)?.status).toBe("ACTIVE");
+    await app.close();
+  });
+
+  it("refuse de publier une fiche sans prix", async () => {
+    const { publisher, app, path } = setup();
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 0);
+    const refused = await app.inject({ method: "POST", url: path("publish") });
+    expect(refused.body).toContain("n&#39;a pas de prix");
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
     await app.close();
   });
 

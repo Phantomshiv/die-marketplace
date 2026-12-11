@@ -14,6 +14,8 @@ export interface ProductSummary {
   adminUrl: string;
   /** Adresse publique de la fiche, connue une fois le produit en ligne. */
   storefrontUrl: string | undefined;
+  /** Prix de vente actuel ; 0 pour une fiche créée sans prix fiable. */
+  price: number;
 }
 
 export interface ProductPublisher {
@@ -30,6 +32,11 @@ const PRODUCT_FIELDS = /* GraphQL */ `
   title
   status
   onlineStoreUrl
+  priceRangeV2 {
+    maxVariantPrice {
+      amount
+    }
+  }
 `;
 
 const FIND_PRODUCT = /* GraphQL */ `
@@ -83,6 +90,7 @@ interface ProductNode {
   title: string;
   status: ProductStatus;
   onlineStoreUrl: string | null;
+  priceRangeV2: { maxVariantPrice: { amount: string } } | null;
 }
 
 export interface ShopifyPublisherOptions {
@@ -126,6 +134,7 @@ export class ShopifyProductPublisher implements ProductPublisher {
       status: node.status,
       adminUrl: adminProductUrl(this.shopify.storeDomain, node.id),
       storefrontUrl: node.onlineStoreUrl ?? undefined,
+      price: Number(node.priceRangeV2?.maxVariantPrice.amount ?? 0),
     };
   }
 

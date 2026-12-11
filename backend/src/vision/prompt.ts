@@ -6,6 +6,9 @@ Réponds uniquement par un objet JSON, sans texte autour, avec exactement ces cl
 {
   "est_figurine_gi_joe": boolean,     // false si l'objet n'est pas une figurine G.I. Joe (autre licence, véhicule seul, autre objet)
   "nom_objet": string,                // nom de code du personnage et version, ex. "Snake Eyes (v2)"
+  "personnage": string,               // nom de code seul, sans version ni sous-équipe, ex. "Snake Eyes", "Dusty"
+  "version": number | null,           // numéro de version de ce personnage (v1, v2…), null si inconnu
+  "conditionnement": "SCELLE" | "BOITE" | "LOOSE", // SCELLE : encore sous blister sur sa carte (MOC) ou en boîte jamais ouverte ; BOITE : emballage ouvert mais présent, carte ou boîte (CIB) ; LOOSE : sans emballage
   "categorie": ${CATEGORIES.map((c) => `"${c}"`).join(" | ")}, // faction ou sous-équipe de CETTE version ; "Autre" si aucune ne convient
   "marque_licence": string,           // fabricant, en général "Hasbro"
   "annee_estimee": number | null,     // année de sortie de cette édition
@@ -17,7 +20,7 @@ Réponds uniquement par un objet JSON, sans texte autour, avec exactement ces cl
   "score_rarete": number,             // 0 (très courant) à 100 (pièce rarissime)
   "titre_seo": string,                // titre de fiche produit, 70 caractères maximum
   "description": string,              // 2 ou 3 paragraphes, ton de collectionneur passionné, sans prix
-  "requete_marche": string            // mots-clés pour chercher cette figurine sur eBay, ex. "GI Joe Snake Eyes 1985"
+  "requete_marche": string            // mots-clés pour chercher CETTE figurine sur eBay : personnage, version, sous-équipe, année, et "MOC" si scellée, ex. "GI Joe Dusty v2 Tiger Force 1988 MOC"
 }
 Échelle d'état, à appliquer strictement :
 - MINT : neuf ou comme neuf, aucun défaut visible.

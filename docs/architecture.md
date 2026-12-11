@@ -74,10 +74,10 @@ flowchart LR
 
 ## Pricing
 
-1. Requête de marché rédigée par le LLM (nom, plateforme, région).
+1. La Vision décrit la cible : personnage, version, année, sous-équipe, conditionnement (`SCELLE` = MOC / MISB, `BOITE` = ouverte avec carte ou boîte, `LOOSE`), complétude, état, et une requête de marché.
 2. Sources interrogées en parallèle : annonces eBay en cours (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). SerpApi a retiré son filtre des ventes eBay terminées : aucune source actuelle ne fournit de ventes conclues, les prix sont des prix demandés. Une source en panne n'arrête pas les autres.
-3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
-4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
+3. Tri des comparables (`pricing/judge.ts`). Une annonce n'est retenue que si son titre nomme le personnage et si le LLM, annonce par annonce, confirme : une seule figurine entière (ni pièce, ni accessoire, ni véhicule, ni lot), même personnage, même version, même conditionnement, et pas d'exemplaire cassé ou incomplet pour une figurine saine. Une annonce douteuse ou non jugée est écartée. S'il reste moins de 3 annonces, une requête plus large (`GI Joe <personnage> <année>`) est tentée, avec le même tri.
+4. Si une source fournit des ventes conclues (`kind: "sold"`), elles priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables valides : **faible confiance**, aucun prix. Le brouillon est créé à 0 avec le tag `Prix à vérifier` et `custom.price_confidence = low`, l'e-mail le signale, et la publication est refusée tant qu'un prix n'a pas été saisi dans l'admin.
 5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
 6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4. Si l'échantillon contient des prix demandés (annonces en cours), une décote de 10 % s'applique en plus.
 7. Les 3 comparables les plus proches de la médiane sont conservés comme références.

@@ -51,12 +51,19 @@ export function buildDescriptionHtml(analysis: VisionAnalysis, estimate: PriceEs
     defects,
     "<p>État évalué sur photos avec l'aide d'une IA, puis validé par notre équipe. " +
       "Les photos font partie de la description.</p>",
-    "<h3>Notre estimation</h3>",
-    `<p>Prix relevés sur ${estimate.sampleSize} objets comparables : de ` +
-      `${formatPrice(estimate.low, estimate.currency)} à ${formatPrice(estimate.high, estimate.currency)}, ` +
-      `médiane ${formatPrice(estimate.median, estimate.currency)}.</p>`,
+    ...(estimate.confidence === "ok"
+      ? [
+          "<h3>Notre estimation</h3>",
+          `<p>Prix relevés sur ${estimate.sampleSize} figurines identiques, dans le même conditionnement : de ` +
+            `${formatPrice(estimate.low, estimate.currency)} à ${formatPrice(estimate.high, estimate.currency)}, ` +
+            `médiane ${formatPrice(estimate.median, estimate.currency)}.</p>`,
+        ]
+      : []),
   ].join("\n");
 }
+
+/** Posé sur une fiche sans prix fiable : elle ne peut pas être publiée tant que son prix est nul. */
+export const PRICE_TO_CHECK_TAG = "Prix à vérifier";
 
 export function buildListing(
   analysis: VisionAnalysis,
@@ -74,6 +81,7 @@ export function buildListing(
     ...(analysis.edition_speciale ? ["Édition spéciale"] : []),
     ...(analysis.accessoires.complet ? ["Complet"] : []),
     ...(owner ? [ownerTag(owner)] : []),
+    ...(estimate.confidence === "low" ? [PRICE_TO_CHECK_TAG] : []),
   ];
   return {
     sku,

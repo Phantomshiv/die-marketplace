@@ -13,7 +13,8 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Sources de prix | SerpApi (annonces en cours eBay, Etsy, Leboncoin) et API Browse eBay. Écart avec le cahier des charges : SerpApi ne fournit plus les ventes eBay terminées, l'estimation repose donc sur des prix demandés | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
 | Décote sur prix demandés | 10 % retirés du prix suggéré quand l'estimation repose sur des annonces en cours (décision de Nizar) | `ASKING_PRICE_DISCOUNT` dans `backend/src/pricing/engine.ts` |
 | Coefficients d'état | `MINT` +20 %, `NEAR_MINT` +10 %, `GOOD` 0 %, `FAIR` -30 %, `POOR` -60 % | `CONDITION_COEFFICIENTS` dans `backend/src/pricing/engine.ts` |
-| Moins de 3 comparables | Pas de brouillon : l'élément part en Erreurs avec un log | `MIN_COMPARABLES` |
+| Comparables de prix | Uniquement la même figurine : même personnage, même version, même conditionnement (scellé / en boîte / loose). Pièces, accessoires, véhicules, lots et autres personnages écartés ; tri fait par le LLM sur les titres, avec vérification du nom du personnage par le code | `backend/src/pricing/judge.ts` |
+| Moins de 3 comparables valides | Faible confiance : brouillon sans prix (0, tag `Prix à vérifier`), publication refusée tant que le prix n'est pas saisi | `MIN_COMPARABLES` |
 | Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |
 | Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (tag `drive-<id>` sur le produit) | - |
 | Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |

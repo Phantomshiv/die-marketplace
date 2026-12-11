@@ -43,6 +43,7 @@ export function buildMetafields(
     ...(owner ? [field("owner", "single_line_text_field", owner)] : []),
     field("rarity_score", "number_integer", String(analysis.score_rarete)),
     field("ai_confidence", "number_integer", String(analysis.score_confiance)),
+    field("price_confidence", "single_line_text_field", estimate.confidence),
     field(
       "market_comps",
       "json",
@@ -54,7 +55,9 @@ export function buildMetafields(
         suggested_price: estimate.suggestedPrice,
         condition_coefficient: estimate.conditionCoefficient,
         asking_price_discount: estimate.askingPriceDiscount,
+        confidence: estimate.confidence,
         sample_size: estimate.sampleSize,
+        rejected_count: estimate.rejectedCount,
         estimated_at: new Date().toISOString().slice(0, 10),
         references: estimate.references.map(({ title, price, url, source, kind }) => ({
           title,
@@ -306,7 +309,8 @@ export class ShopifyDraftCreator implements DraftCreator {
           variants: [
             {
               optionValues: [{ optionName: "Title", name: "Default Title" }],
-              price: estimate.suggestedPrice.toFixed(2),
+              // Sans prix fiable : 0, que la publication refuse tant qu'il n'a pas été saisi.
+              price: (estimate.suggestedPrice ?? 0).toFixed(2),
               sku: listing.sku,
               // Pièce unique : stock suivi, une seule unité, pas de survente.
               inventoryPolicy: "DENY",

@@ -27,10 +27,18 @@ export type Category = (typeof CATEGORIES)[number];
 const percent = z.coerce.number().min(0).max(100).transform(Math.round);
 
 /** Sortie structurée attendue du LLM Vision. */
+export const PACKAGINGS = ["SCELLE", "BOITE", "LOOSE"] as const;
+export type Packaging = (typeof PACKAGINGS)[number];
+
 export const visionAnalysisSchema = z.object({
   /** La boutique ne vend que des figurines G.I. Joe : tout autre objet est refusé. */
   est_figurine_gi_joe: z.boolean(),
   nom_objet: z.string().trim().min(1),
+  /** Nom de code seul, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
+  personnage: z.string().trim().default(""),
+  version: z.coerce.number().int().min(1).max(99).nullable().catch(null),
+  /** SCELLE : jamais ouverte (MOC, MISB). BOITE : ouverte, avec sa carte ou sa boîte (CIB). LOOSE : sans emballage. */
+  conditionnement: z.enum(PACKAGINGS).catch("LOOSE"),
   categorie: z.enum(CATEGORIES).catch("Autre"),
   marque_licence: z.string().trim().default(""),
   annee_estimee: z.coerce.number().int().min(1850).max(2100).nullable().catch(null),
@@ -69,7 +77,21 @@ export interface Comparable {
   kind: ComparableKind;
 }
 
+/** Ce qu'un comparable doit être pour compter : la même figurine, dans le même conditionnement. */
+export interface PricingTarget {
+  query: string;
+  character: string;
+  version: number | null;
+  year: number | null;
+  faction: string;
+  packaging: Packaging;
+  complete: boolean;
+  condition: Condition;
+}
+
 export interface PriceEstimate {
+  /** `low` : trop peu de comparables valides, aucun prix n'est proposé. */
+  confidence: "ok" | "low";
   currency: string;
   low: number;
   median: number;
@@ -77,8 +99,11 @@ export interface PriceEstimate {
   conditionCoefficient: number;
   /** Décote appliquée quand l'échantillon contient des prix demandés (0 s'il n'a que des ventes). */
   askingPriceDiscount: number;
-  suggestedPrice: number;
+  suggestedPrice: number | null;
+  /** Nombre de comparables valides retenus. */
   sampleSize: number;
+  /** Annonces écartées : autre personnage, autre version, autre conditionnement, pièce, véhicule, lot. */
+  rejectedCount: number;
   /** Les 3 comparables les plus proches de la médiane. */
   references: Comparable[];
 }

@@ -53,7 +53,13 @@ export function buildValidationEmail(
   const { analysis, estimate, listing } = result;
   const { currency } = estimate;
   const price = (amount: number) => formatPrice(amount, currency);
-  const suggested = price(estimate.suggestedPrice);
+  const suggested = estimate.suggestedPrice === null ? undefined : price(estimate.suggestedPrice);
+  const market =
+    `${estimate.sampleSize} comparable(s) valide(s) : même figurine, même version, même conditionnement` +
+    `${estimate.rejectedCount > 0 ? ` ; ${estimate.rejectedCount} annonce(s) écartée(s)` : ""}`;
+  const lowConfidence =
+    "Faible confiance : trop peu d'annonces de la même figurine dans le même conditionnement. " +
+    "Aucun prix n'est proposé : saisissez-le dans l'admin Shopify avant de publier.";
   const inline =
     mainImage && mainImage.data.byteLength <= MAX_INLINE_IMAGE_BYTES;
   const defects =
@@ -91,10 +97,18 @@ export function buildValidationEmail(
     `<p style="margin:8px 0 4px;color:#566c86">Défauts détectés</p>`,
     `<ul style="margin:0 0 16px;padding-left:20px">${defects.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>`,
     `<h2 style="margin:0 0 6px;font-size:15px">Prix</h2>`,
-    `<p style="margin:0 0 4px;font-size:24px"><strong>${escapeHtml(suggested)}</strong> <span style="font-size:13px;color:#566c86">prix suggéré</span></p>`,
-    `<p style="margin:0 0 8px;color:#566c86">Marché : bas ${escapeHtml(price(estimate.low))}, médian ${escapeHtml(price(estimate.median))}, haut ${escapeHtml(price(estimate.high))} ` +
-      `(${estimate.sampleSize} comparables, coefficient d'état ${estimate.conditionCoefficient}` +
-      `${estimate.askingPriceDiscount > 0 ? `, décote de ${Math.round(estimate.askingPriceDiscount * 100)} % sur les prix demandés` : ""})</p>`,
+    ...(suggested === undefined
+      ? [
+          `<p style="margin:0 0 4px;font-size:20px;color:#b13e53"><strong>Prix à définir</strong></p>`,
+          `<p style="margin:0 0 8px;padding:10px;border:2px solid #b13e53;color:#1a1c2c">${escapeHtml(lowConfidence)}</p>`,
+          `<p style="margin:0 0 8px;color:#566c86">${escapeHtml(market)}</p>`,
+        ]
+      : [
+          `<p style="margin:0 0 4px;font-size:24px"><strong>${escapeHtml(suggested)}</strong> <span style="font-size:13px;color:#566c86">prix suggéré</span></p>`,
+          `<p style="margin:0 0 8px;color:#566c86">Marché : bas ${escapeHtml(price(estimate.low))}, médian ${escapeHtml(price(estimate.median))}, haut ${escapeHtml(price(estimate.high))} ` +
+            `(${escapeHtml(market)}, coefficient d'état ${estimate.conditionCoefficient}` +
+            `${estimate.askingPriceDiscount > 0 ? `, décote de ${Math.round(estimate.askingPriceDiscount * 100)} % sur les prix demandés` : ""})</p>`,
+        ]),
     `<ul style="margin:0 0 18px;padding-left:20px">`,
     ...estimate.references.map(
       (reference) =>
@@ -103,8 +117,11 @@ export function buildValidationEmail(
     ),
     `</ul>`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">`,
+    // Sans prix, la publication est refusée tant qu'un prix n'a pas été saisi dans l'admin.
     button(
-      `Publier sur Shopify à ${suggested}`,
+      suggested === undefined
+        ? "Publier sur Shopify (après avoir saisi le prix)"
+        : `Publier sur Shopify à ${suggested}`,
       links.publish,
       "#38b764",
       "#ffffff",
@@ -136,14 +153,18 @@ export function buildValidationEmail(
     `SKU : ${listing.sku}`,
     `Défauts : ${defects.join(" ; ")}`,
     "",
-    `Prix suggéré : ${suggested}`,
-    `Marché : bas ${price(estimate.low)}, médian ${price(estimate.median)}, haut ${price(estimate.high)} (${estimate.sampleSize} comparables)`,
+    ...(suggested === undefined
+      ? [`Prix à définir. ${lowConfidence}`, market]
+      : [
+          `Prix suggéré : ${suggested}`,
+          `Marché : bas ${price(estimate.low)}, médian ${price(estimate.median)}, haut ${price(estimate.high)} (${market})`,
+        ]),
     ...estimate.references.map(
       (reference) => `- ${price(reference.price)} ${reference.url}`,
     ),
     "",
     ...(result.product.warning ? [result.product.warning, ""] : []),
-    `Publier au prix suggéré : ${links.publish}`,
+    `${suggested === undefined ? "Publier (après avoir saisi le prix)" : "Publier au prix suggéré"} : ${links.publish}`,
     `Ouvrir dans l'admin Shopify : ${links.edit}`,
     `Archiver / Rejeter : ${links.reject}`,
     "",

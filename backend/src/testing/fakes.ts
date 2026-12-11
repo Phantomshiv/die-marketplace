@@ -1,9 +1,11 @@
 import type {
   Comparable,
   DraftProduct,
+  PricingTarget,
   ProductImage,
   VisionAnalysis,
 } from "../domain.js";
+import type { ComparableJudge, Judgement } from "../pricing/judge.js";
 import type { EmailMessage, Mailer } from "../mail/gmail.js";
 import type { PriceSource } from "../pricing/sources.js";
 import type { DraftCreator, DraftInput } from "../shopify/draftCreator.js";
@@ -17,6 +19,9 @@ import type { VisionClient } from "../vision/client.js";
 export const SAMPLE_ANALYSIS: VisionAnalysis = {
   est_figurine_gi_joe: true,
   nom_objet: "Snake Eyes (v2)",
+  personnage: "Snake Eyes",
+  version: 2,
+  conditionnement: "LOOSE",
   categorie: "G.I. Joe",
   marque_licence: "Hasbro",
   annee_estimee: 1985,
@@ -87,6 +92,45 @@ export class FakePriceSource implements PriceSource {
   }
 }
 
+/**
+ * Tri simulé, par mots-clés : suffisant pour les tests, le vrai tri est fait par le LLM.
+ * Les titres sans indice de version sont tenus pour la bonne version.
+ */
+export class FakeJudge implements ComparableJudge {
+  readonly calls: string[][] = [];
+
+  constructor(private readonly failure?: Error) {}
+
+  async judge(target: PricingTarget, titles: string[]): Promise<Judgement[]> {
+    this.calls.push(titles);
+    if (this.failure) throw this.failure;
+    return titles.map((raw) => {
+      const title = raw.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+      const version = /\bv(\d+)\b/.exec(title)?.[1];
+      return {
+        type: /\blot de\b/.test(title)
+          ? "LOT"
+          : /\b(pieces?|armes?|accessoires?|canon|cannon|casque|sac a dos)\b/.test(title)
+            ? "PIECE_OU_ACCESSOIRE"
+            : /\b(vehicule|tiger cat|tiger fly|jeep|tank)\b/.test(title)
+              ? "VEHICULE"
+              : /\b(tasse|poster|t-shirt)\b/.test(title)
+                ? "AUTRE"
+                : "FIGURINE",
+        samePersonnage: true,
+        sameVersion:
+          version === undefined || target.version === null || Number(version) === target.version,
+        packaging: /\b(moc|mosc|misb|sous blister|scellee?)\b/.test(title)
+          ? "SCELLE"
+          : /\b(cib|en boite|avec boite)\b/.test(title)
+            ? "BOITE"
+            : "LOOSE",
+        damaged: /\b(cassee?|incomplete?|pour pieces)\b/.test(title),
+      };
+    });
+  }
+}
+
 /** Boutique simulée : garde les brouillons en mémoire et dédoublonne par dépôt Drive comme la vraie. */
 export class FakeDraftCreator implements DraftCreator {
   readonly drafts: (DraftInput & { product: DraftProduct })[] = [];
@@ -128,6 +172,7 @@ export class FakePublisher implements ProductPublisher {
     id: string,
     title: string,
     status: ProductStatus = "DRAFT",
+    price = 75,
   ): ProductSummary {
     const product: ProductSummary = {
       id,
@@ -135,6 +180,7 @@ export class FakePublisher implements ProductPublisher {
       status,
       adminUrl: `https://admin.shopify.com/store/simulation/products/${id.split("/").pop() ?? ""}`,
       storefrontUrl: undefined,
+      price,
     };
     this.products.set(id, product);
     return product;
