@@ -27,6 +27,7 @@
   assign top_rarity = -1
   assign rarest_piece = nil
   assign faction_names = ''
+  assign faction_marks = ''
 %}
 {% paginate collection.products by 250 %}
   {% liquid
@@ -78,6 +79,7 @@
       assign item_faction = item.metafields.custom.faction.value
       if item_faction != blank
         assign faction_names = faction_names | append: item_faction | append: '||'
+        assign faction_marks = faction_marks | append: '[' | append: item_faction | append: ']'
       endif
     endfor
   %}
@@ -115,7 +117,7 @@
       {% if count_good > 0 %}<li><span>Bon état</span><div class="stat-bar"><span style="width: {{ count_good | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_good }}</strong></li>{% endif %}
       {% if count_used > 0 %}<li><span>État d’usage</span><div class="stat-bar"><span style="width: {{ count_used | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_used }}</strong></li>{% endif %}
     </ul></div>
-    <div class="collector-panel"><h2>Factions représentées</h2><ul class="faction-chips">{% for faction in faction_unique %}{% assign faction_count = 0 %}{% for name in faction_list %}{% if name == faction %}{% assign faction_count = faction_count | plus: 1 %}{% endif %}{% endfor %}<li>{{ faction | escape }} <strong>{{ faction_count }}</strong></li>{% else %}<li>Non renseignées</li>{% endfor %}</ul></div>
+    <div class="collector-panel"><h2>Factions représentées</h2><ul class="faction-chips">{% for faction in faction_unique %}{% assign faction_mark = '[' | append: faction | append: ']' %}{% assign faction_count = faction_marks | append: '.' | split: faction_mark | size | minus: 1 %}<li>{{ faction | escape }} <strong>{{ faction_count }}</strong></li>{% else %}<li>Non renseignées</li>{% endfor %}</ul></div>
     <div class="collector-panel"><h2>Pièces maîtresses</h2><ul class="highlight-list">{% if top_piece %}<li><span>La plus cotée</span><a href="{{ top_piece.url }}">{{ top_piece.title | escape }}</a><strong>{{ top_piece.price | money }}</strong></li>{% endif %}{% if rarest_piece %}<li><span>La plus rare</span><a href="{{ rarest_piece.url }}">{{ rarest_piece.title | escape }}</a><strong>{{ top_rarity }} / 100</strong></li>{% endif %}</ul></div>
   </div>
   <p class="collector-note">Valeur calculée sur les prix de vente affichés. La rareté et l’état sont estimés avec l’aide de l’IA à partir des photos.{% if collection.products_count > 250 %} Chiffres calculés sur les 250 premières pièces.{% endif %}</p>
