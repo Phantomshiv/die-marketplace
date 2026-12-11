@@ -127,7 +127,8 @@ export interface OneStopJoeShopOptions {
 
 /**
  * Prix de onestopjoeshop.com, marchand spécialisé dont Nizar a validé les prix : comparables de référence.
- * Lecture de la recherche publique de sa boutique Shopify, limitée aux figurines, en stock ou déjà vendues.
+ * Lecture de la recherche publique de sa boutique Shopify, limitée à ses rayons « Figure » et « Vehicle »
+ * (qui range aussi les playsets ; les pièces détachées sont en « Surplus »), en stock ou déjà vendus.
  * Prix en dollars, convertis au cours du jour.
  */
 export class OneStopJoeShopSource implements PriceSource {
@@ -155,7 +156,9 @@ export class OneStopJoeShopSource implements PriceSource {
       { headers: { accept: "application/json" } },
       { service: "onestopjoeshop.com", ...(fetchImpl ? { fetchImpl } : {}) },
     );
-    const figures = (body.resources?.results?.products ?? []).filter((product) => product.type === "Figure");
+    const figures = (body.resources?.results?.products ?? []).filter(
+      (product) => product.type === "Figure" || product.type === "Vehicle",
+    );
     if (figures.length === 0) return [];
     const rate = await rates.rate("USD", currency);
     return figures
@@ -168,6 +171,7 @@ export class OneStopJoeShopSource implements PriceSource {
         // Une pièce épuisée s'est vendue à ce prix.
         kind: product.available === false ? ("sold" as const) : ("active" as const),
         reference: true,
+        referenceKind: product.type === "Vehicle" ? ("VEHICULE" as const) : ("FIGURINE" as const),
       }))
       .filter(isValidComparable);
   }

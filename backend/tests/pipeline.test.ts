@@ -173,10 +173,10 @@ describe("pipeline", () => {
     expect(await runOnce(deps)).toEqual([]);
   });
 
-  it("refuse un objet qui n'est pas une figurine G.I. Joe", async () => {
+  it("refuse un objet qui n'est pas du G.I. Joe", async () => {
     const vision = new FakeVision({
       ...SAMPLE_ANALYSIS,
-      est_figurine_gi_joe: false,
+      est_gi_joe: false,
       nom_objet: "Game Boy",
     });
     const { drive, inbox, folders, drafts, deps } = await setup({ vision });
@@ -186,10 +186,27 @@ describe("pipeline", () => {
 
     expect(outcome?.status).toBe("failed");
     expect(outcome?.status === "failed" && outcome.error.message).toContain(
-      "n'est pas une figurine G.I. Joe",
+      "n'est pas un article G.I. Joe accepté",
     );
     expect(drafts.drafts).toHaveLength(0);
     expect(drive.parentOf(file.id)).toBe(folders.errors);
+  });
+
+  it("accepte un véhicule G.I. Joe et le range sous son type de produit", async () => {
+    const vision = new FakeVision({
+      ...SAMPLE_ANALYSIS,
+      type_objet: "VEHICULE",
+      nom_objet: "Night Storm (Night Force)",
+      personnage: "Night Storm",
+      version: null,
+    });
+    const { drive, inbox, drafts, deps } = await setup({ vision });
+    drive.addFile("night-storm.jpg", "image/jpeg", inbox.id, png);
+
+    const [outcome] = await runOnce(deps);
+
+    expect(outcome?.status).toBe("processed");
+    expect(drafts.drafts[0]?.listing.productType).toBe("Véhicule G.I. Joe");
   });
 
   it("indique le dossier de collection où redéposer une figurine en échec", async () => {

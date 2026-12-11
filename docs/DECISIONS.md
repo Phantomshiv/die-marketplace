@@ -27,6 +27,6 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Rejet | Le brouillon est archivé dans Shopify (`ARCHIVED`), pas supprimé ; les photos restent dans `Marketplace_Traites` | `archive` dans `backend/src/shopify/publisher.ts` |
 | Publication | Le produit est publié sur le canal « Boutique en ligne » puis passé en `ACTIVE` | `SHOPIFY_PUBLICATION_ID` |
 | Durée des liens | 72 h | `JWT_TTL_HOURS` |
-| Périmètre | Figurines G.I. Joe uniquement (décision de Nizar) ; tout autre objet part en Erreurs sans brouillon | `est_figurine_gi_joe` dans `backend/src/vision/prompt.ts` |
+| Périmètre | G.I. Joe uniquement : figurines, véhicules entiers et playsets entiers (décision de Nizar) ; tout autre objet, et toute pièce détachée seule, part en Erreurs sans brouillon. Un véhicule ou un playset n'est chiffré que sur des véhicules et playsets entiers, une figurine que sur des figurines | `est_gi_joe` et `type_objet` dans `backend/src/vision/prompt.ts`, `sameKind` dans `backend/src/pricing/judge.ts` |
 | Rayons | Une collection Shopify par faction ou sous-équipe G.I. Joe, 15 au total | `CATEGORIES` dans `backend/src/domain.ts` |
 | Collection d'un propriétaire | Désignée par un dossier Drive `Collection - <Nom>` ; ne montre que les figurines actuellement en vente : publiées et en stock, une pièce vendue en sort (décision de Nizar) | `collectionOwner` dans `backend/src/drive/watcher.ts` |

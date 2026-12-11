@@ -58,6 +58,7 @@ describe("removeOutliers", () => {
 
 const SNAKE_EYES: PricingTarget = {
   query: "GI Joe Snake Eyes v2 1985 complet",
+  kind: "FIGURINE",
   character: "Snake Eyes",
   version: 2,
   year: 1985,
@@ -69,6 +70,7 @@ const SNAKE_EYES: PricingTarget = {
 /** Le cas signalé : une Dusty v2 Tiger Force sous blister, chiffrée 14 € sur des pièces détachées. */
 const DUSTY_MOC: PricingTarget = {
   query: "GI Joe Dusty v2 Tiger Force 1988 MOC",
+  kind: "FIGURINE",
   character: "Dusty",
   version: 2,
   year: 1988,
@@ -294,7 +296,7 @@ describe("LlmComparableJudge", () => {
       ]),
     );
     expect(completeText.mock.calls[0]?.[1]).toContain(
-      "personnage : Dusty, version : v2, année : 1988",
+      "type : FIGURINE, nom : Dusty, version : v2, année : 1988",
     );
     expect(judgements.map((j) => j.type)).toEqual([
       "FIGURINE",
@@ -933,6 +935,7 @@ describe("OneStopJoeShopSource", () => {
         source: "onestopjoeshop.com",
         kind: "active",
         reference: true,
+        referenceKind: "FIGURINE",
       },
       {
         title: "1988 DUSTY V2 LOOSE 100% COMPLETE (c)",
@@ -942,6 +945,7 @@ describe("OneStopJoeShopSource", () => {
         source: "onestopjoeshop.com",
         kind: "sold",
         reference: true,
+        referenceKind: "FIGURINE",
       },
     ]);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(
@@ -961,5 +965,140 @@ describe("EcbExchangeRates", () => {
     expect(await rates.rate("USD", "EUR")).toBe(0.92);
     expect(await rates.rate("EUR", "EUR")).toBe(1);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("véhicules et playsets", () => {
+  const NIGHT_STORM: PricingTarget = {
+    query: "GI Joe Night Storm Night Force 1989 vehicle",
+    kind: "VEHICULE",
+    character: "Night Storm",
+    version: null,
+    year: 1989,
+    faction: "Night Force",
+    packaging: "LOOSE",
+    complete: true,
+    condition: "GOOD",
+  };
+  const FLAGG: PricingTarget = {
+    ...NIGHT_STORM,
+    query: "GI Joe USS Flagg 1985",
+    kind: "PLAYSET",
+    character: "U.S.S. Flagg",
+    year: 1985,
+    faction: "G.I. Joe",
+  };
+  const judgement = (type: Judgement["type"]): Judgement => ({
+    ...SAME_FIGURE,
+    type,
+  });
+  const storm = comparable(300, {
+    title: "GI Joe Night Storm Night Force 1989 complete",
+  });
+
+  it("chiffre un véhicule sur des véhicules entiers, jamais sur des pièces, un lot ou une figurine", () => {
+    expect(isValidComparable(NIGHT_STORM, storm, judgement("VEHICULE"))).toBe(
+      true,
+    );
+    for (const type of [
+      "FIGURINE",
+      "PIECE_OU_ACCESSOIRE",
+      "LOT",
+      "AUTRE",
+    ] as const) {
+      expect(isValidComparable(NIGHT_STORM, storm, judgement(type))).toBe(
+        false,
+      );
+    }
+  });
+
+  it("n'emploie pas un véhicule ou un playset pour chiffrer une figurine", () => {
+    const listing = comparable(60, { title: "GI Joe Snake Eyes v2 1985" });
+    for (const type of ["VEHICULE", "PLAYSET"] as const) {
+      expect(isValidComparable(SNAKE_EYES, listing, judgement(type))).toBe(
+        false,
+      );
+    }
+  });
+
+  it("reconnaît un playset au sigle épelé ou non", () => {
+    for (const title of [
+      "1985 GI Joe USS Flagg aircraft carrier",
+      "1985 G.I. Joe U.S.S. Flagg",
+    ]) {
+      expect(
+        isValidComparable(
+          FLAGG,
+          comparable(2000, { title }),
+          judgement("PLAYSET"),
+        ),
+      ).toBe(true);
+    }
+    expect(namesCharacter("U.S.S. Flagg", "1985 GI Joe Keel-Haul admiral")).toBe(
+      false,
+    );
+  });
+
+  it("lit le rayon véhicule du marchand de référence et écarte ses boîtes et pièces seules", () => {
+    const judged = (title: string) =>
+      judgeReferenceTitle(NIGHT_STORM, title, "VEHICULE");
+    expect(
+      judged(
+        "1988 VINTAGE ARAH G.I. JOE TIGER CAT TIGER FORCE VEHICLE ONLY LOOSE 100% COMPLETE (e)",
+      ),
+    ).toMatchObject({ type: "VEHICULE", packaging: "LOOSE", damaged: false });
+    expect(
+      judged(
+        "1984 VINTAGE ARAH G.I. JOE MISSILE DEFENSE UNIT LOOSE UNUSED DECALS BLUEPRINTS 100% COMPLETE",
+      )?.type,
+    ).toBe("VEHICULE");
+    expect(
+      judged("1989 VINTAGE ARAH NIGHT STORM LOOSE BOX ONLY 100% COMPLETE")
+        ?.type,
+    ).toBe("LOT");
+    expect(
+      judged("1989 VINTAGE ARAH NIGHT STORM MISSILE VEHICLE PART LOOSE")?.type,
+    ).toBe("LOT");
+    expect(
+      judgeReferenceTitle(
+        SNAKE_EYES,
+        "1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE 100% COMPLETE",
+        "VEHICULE",
+      )?.type,
+    ).toBe("VEHICULE");
+  });
+
+  it("retire le prix quand des annonces au titre ambigu donnent des prix sans commune mesure", async () => {
+    const estimate = await engineFor(
+      [21, 50, 10071].map((price, i) =>
+        comparable(price, {
+          title: "GI JOE USS Flagg 1985 playset",
+          url: `https://www.ebay.fr/itm/${7000 + i}`,
+        }),
+      ),
+    ).estimate(FLAGG);
+    expect(estimate.confidence).toBe("low");
+    expect(estimate.suggestedPrice).toBeNull();
+    expect(estimate.implausible).toContain("Prix incohérents");
+  });
+
+  it("estime un véhicule en écartant ses pièces détachées", async () => {
+    const titles = [
+      "GI Joe Night Storm Night Force 1989 vehicule",
+      "GI Joe Night Storm Night Force 1989 vehicule complet",
+      "GI Joe Night Storm 1989 vehicule",
+      "GI Joe Night Storm 1989 canon",
+      "GI Joe Night Storm 1989 pieces",
+    ];
+    const estimate = await engineFor(
+      titles.map((title, i) =>
+        comparable(i < 3 ? 300 + i * 10 : 12, {
+          title,
+          url: `https://www.ebay.fr/itm/${9000 + i}`,
+        }),
+      ),
+    ).estimate(NIGHT_STORM);
+    expect(estimate.sampleSize).toBe(3);
+    expect(estimate.low).toBe(300);
   });
 });

@@ -62,6 +62,7 @@ export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
       .trim();
   return {
     query: analysis.requete_marche,
+    kind: analysis.type_objet,
     character,
     version: analysis.version,
     year: analysis.annee_estimee,
@@ -103,9 +104,9 @@ export async function analyzeItem(
 
   onStep("vision");
   const analysis = await deps.vision.analyze(images);
-  if (!analysis.est_figurine_gi_joe) {
+  if (!analysis.est_gi_joe) {
     throw new Error(
-      `« ${analysis.nom_objet} » n'est pas une figurine G.I. Joe : la boutique n'accepte que des figurines G.I. Joe.`,
+      `« ${analysis.nom_objet} » n'est pas un article G.I. Joe accepté : la boutique ne prend que des figurines, véhicules et playsets G.I. Joe entiers.`,
     );
   }
 

@@ -17,7 +17,8 @@ import type {
 import type { VisionClient } from "../vision/client.js";
 
 export const SAMPLE_ANALYSIS: VisionAnalysis = {
-  est_figurine_gi_joe: true,
+  est_gi_joe: true,
+  type_objet: "FIGURINE",
   nom_objet: "Snake Eyes (v2)",
   personnage: "Snake Eyes",
   version: 2,
@@ -112,7 +113,9 @@ export class FakeJudge implements ComparableJudge {
           ? "LOT"
           : /\b(pieces?|armes?|accessoires?|canon|cannon|casque|sac a dos)\b/.test(title)
             ? "PIECE_OU_ACCESSOIRE"
-            : /\b(vehicule|tiger cat|tiger fly|jeep|tank)\b/.test(title)
+            : /\b(playset|porte-avions|headquarters)\b/.test(title)
+              ? "PLAYSET"
+              : /\b(vehicule|vehicle|tiger cat|tiger fly|jeep|tank)\b/.test(title)
               ? "VEHICULE"
               : /\b(tasse|poster|t-shirt)\b/.test(title)
                 ? "AUTRE"

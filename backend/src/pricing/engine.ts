@@ -211,8 +211,11 @@ const PACKAGING_LABEL: Record<Packaging, string> = {
   SCELLE: "scellée",
 };
 
+/** Au-delà de cet écart entre le moins cher et le plus cher, l'échantillon mêle des objets différents (pièce seule et objet entier). */
+export const MAX_PRICE_SPREAD = 5;
+
 /**
- * Contrôle indépendant de l'échantillon : la même figurine ne vaut pas moins scellée qu'en boîte,
+ * Contrôle indépendant de l'échantillon : un écart de prix démesuré trahit un échantillon mêlé ; la même figurine ne vaut pas moins scellée qu'en boîte,
  * ni moins en boîte que loose. Sinon l'échantillon est suspect et le prix est retiré.
  */
 export function checkPlausibility(
@@ -221,6 +224,19 @@ export function checkPlausibility(
   others: { packaging: Packaging; price: number }[],
 ): PriceEstimate {
   if (estimate.suggestedPrice === null) return estimate;
+  if (
+    !estimate.reference?.usedAlone &&
+    estimate.high > MAX_PRICE_SPREAD * estimate.low
+  ) {
+    return {
+      ...estimate,
+      confidence: "low",
+      suggestedPrice: null,
+      implausible:
+        `Prix incohérents : de ${estimate.low} à ${estimate.high} ${estimate.currency} pour des annonces censées vendre le même objet. ` +
+        `Certaines ne vendent sans doute qu'une pièce.`,
+    };
+  }
   for (const lower of ["BOITE", "LOOSE"] as const) {
     if (PACKAGING_RANK[lower] >= PACKAGING_RANK[packaging]) continue;
     const prices = others
@@ -320,7 +336,7 @@ export function createPricingEngine(
         const judgements = [
           ...candidates
             .slice(0, referenceCount)
-            .map((c) => judgeReferenceTitle(target, c.title)),
+            .map((c) => judgeReferenceTitle(target, c.title, c.referenceKind)),
           ...(await options.judge.judge(
             target,
             candidates.slice(referenceCount).map((c) => c.title),

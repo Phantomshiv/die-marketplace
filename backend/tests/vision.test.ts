@@ -17,7 +17,7 @@ describe("parseVisionResponse", () => {
   it("applique les valeurs par défaut et normalise les scores", () => {
     const analysis = parseVisionResponse(
       JSON.stringify({
-        est_figurine_gi_joe: true,
+        est_gi_joe: true,
         nom_objet: "Objet mystère",
         categorie: "Catégorie inconnue",
         etat: "GOOD",

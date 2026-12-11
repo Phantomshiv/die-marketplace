@@ -123,7 +123,7 @@ Si l'e-mail ne part pas, l'élément va en Erreurs et son log donne le lien du b
 
 ## Périmètre, factions et collections
 
-La boutique ne vend que des figurines G.I. Joe. Le modèle Vision renvoie `est_figurine_gi_joe` ; s'il vaut `false`, aucun brouillon n'est créé et l'élément part dans `Marketplace_Erreurs` avec son log.
+La boutique ne vend que du G.I. Joe : figurines, véhicules entiers et playsets entiers (bases, porte-avions). Le modèle Vision renvoie `est_gi_joe` et `type_objet` (qui donne le type de produit Shopify) ; si `est_gi_joe` vaut `false` (autre objet, ou pièce détachée seule), aucun brouillon n'est créé et l'élément part dans `Marketplace_Erreurs` avec son log.
 
 Deux regroupements distincts existent dans Shopify, tous deux des collections automatiques par tag, créées et publiées par le backend à la première figurine concernée :
 

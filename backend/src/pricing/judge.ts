@@ -7,10 +7,19 @@ import {
 } from "../domain.js";
 import type { TextLlm } from "../vision/client.js";
 
-/** Ce que dit le titre d'une annonce, comparé à la figurine à chiffrer. */
+export const LISTING_TYPES = [
+  "FIGURINE",
+  "VEHICULE",
+  "PLAYSET",
+  "PIECE_OU_ACCESSOIRE",
+  "LOT",
+  "AUTRE",
+] as const;
+
+/** Ce que dit le titre d'une annonce, comparé à l'objet à chiffrer. */
 export interface Judgement {
-  /** FIGURINE : une seule figurine. Tout le reste (pièce, accessoire, véhicule, lot…) est écarté. */
-  type: "FIGURINE" | "PIECE_OU_ACCESSOIRE" | "VEHICULE" | "LOT" | "AUTRE";
+  /** Une figurine, un véhicule entier ou un playset entier ; pièce, accessoire, lot et autre objet sont toujours écartés. */
+  type: (typeof LISTING_TYPES)[number];
   samePersonnage: boolean;
   sameVersion: boolean;
   packaging: Packaging;
@@ -32,11 +41,28 @@ function tokens(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Garde-fou sans LLM : le titre doit nommer le personnage (« Storm Shadow » ou « Stormshadow »). */
+/** Mots d'un nom, sigles épelés recollés : « U.S.S. Flagg » et « USS Flagg » donnent « uss flagg ». */
+function nameTokens(text: string): string[] {
+  const merged: string[] = [];
+  let acronym = "";
+  for (const word of tokens(text)) {
+    if (/^[a-z]$/.test(word)) {
+      acronym += word;
+      continue;
+    }
+    if (acronym) merged.push(acronym);
+    acronym = "";
+    merged.push(word);
+  }
+  if (acronym) merged.push(acronym);
+  return merged;
+}
+
+/** Garde-fou sans LLM : le titre doit nommer le personnage, le véhicule ou le playset (« Storm Shadow » ou « Stormshadow »). */
 export function namesCharacter(character: string, title: string): boolean {
-  const wanted = tokens(character);
+  const wanted = nameTokens(character);
   if (wanted.length === 0) return false;
-  const words = tokens(title);
+  const words = nameTokens(title);
   return (
     wanted.every((word) => words.includes(word)) ||
     words.includes(wanted.join(""))
@@ -171,6 +197,15 @@ const NOT_ONE_FIGURE_PHRASES = [
   "accessories only",
 ];
 
+const VEHICLE_LOT = words("lot lots bundle");
+const NOT_ONE_VEHICLE_PHRASES = [
+  "box only",
+  "vehicle part",
+  "blueprints only",
+  "instructions only",
+  "decals only",
+];
+
 /** Garde-fou sans LLM : le titre n'annonce ni lot, ni carte seule, ni pièces, ni seconde figurine (« + », « & »). */
 export function sellsOneFigure(title: string): boolean {
   // « + F/C », « + FULL CARD », « NO FILE CARD » : la fiche du personnage fournie avec la figurine, pas un second objet.
@@ -187,6 +222,18 @@ export function sellsOneFigure(title: string): boolean {
   );
 }
 
+/** Garde-fou sans LLM : le titre n'annonce ni lot, ni pièces, ni boîte seule ; les plans et décalcomanies font partie d'un véhicule complet. */
+export function sellsOneVehicle(title: string): boolean {
+  const found = tokens(title);
+  const flat = ` ${found.join(" ")} `;
+  return (
+    !found.some((word) => VEHICLE_LOT.has(word)) &&
+    ![...NOT_ONE_FIGURE_PHRASES, ...NOT_ONE_VEHICLE_PHRASES].some((phrase) =>
+      flat.includes(` ${phrase} `),
+    )
+  );
+}
+
 /**
  * Tri sans LLM des titres du marchand de référence, tous de la forme
  * « 1985 VINTAGE ARAH G.I. JOE SNAKE EYES W/ TIMBER V2 NINJA COMMANDO LOOSE 100% COMPLETE » :
@@ -196,6 +243,7 @@ export function sellsOneFigure(title: string): boolean {
 export function judgeReferenceTitle(
   target: PricingTarget,
   title: string,
+  referenceKind: Comparable["referenceKind"] = "FIGURINE",
 ): Judgement | undefined {
   const found = tokens(title);
   const flat = ` ${found.join(" ")} `;
@@ -208,7 +256,14 @@ export function judgeReferenceTitle(
         : undefined;
   if (!packaging) return undefined;
   return {
-    type: sellsOneFigure(title) ? "FIGURINE" : "LOT",
+    type:
+      referenceKind === "VEHICULE"
+        ? sellsOneVehicle(title)
+          ? "VEHICULE"
+          : "LOT"
+        : sellsOneFigure(title)
+          ? "FIGURINE"
+          : "LOT",
     samePersonnage: true,
     sameVersion:
       target.version === null ||
@@ -220,6 +275,16 @@ export function judgeReferenceTitle(
   };
 }
 
+/**
+ * Une figurine ne se chiffre que sur des figurines ; un véhicule ou un playset, sur des véhicules et playsets entiers.
+ * Les deux derniers sont confondus : la frontière est floue (un QG mobile) et le nom fait déjà l'identité.
+ */
+function sameKind(target: PricingTarget, judgement: Judgement): boolean {
+  return target.kind === "FIGURINE"
+    ? judgement.type === "FIGURINE"
+    : judgement.type === "VEHICULE" || judgement.type === "PLAYSET";
+}
+
 export function isSameFigure(
   target: PricingTarget,
   comparable: Comparable,
@@ -229,7 +294,7 @@ export function isSameFigure(
     namesCharacter(target.character, comparable.title) &&
     isOriginal(target, comparable.title) &&
     confirmsEdition(target, comparable.title) &&
-    judgement.type === "FIGURINE" &&
+    sameKind(target, judgement) &&
     judgement.samePersonnage &&
     judgement.sameVersion
   );
@@ -244,7 +309,7 @@ export function provenPackaging(
   return provesSealed(comparable.title) ? "SCELLE" : null;
 }
 
-/** Même figurine, même version, même conditionnement ; ni pièce, ni véhicule, ni lot, ni exemplaire abîmé. */
+/** Même objet, même version, même conditionnement ; ni pièce, ni lot, ni autre type d'objet, ni exemplaire abîmé. */
 export function isValidComparable(
   target: PricingTarget,
   comparable: Comparable,
@@ -260,12 +325,12 @@ export function isValidComparable(
   );
 }
 
-export const JUDGE_SYSTEM_PROMPT = `Tu tries des annonces de vente pour chiffrer une figurine G.I. Joe précise.
+export const JUDGE_SYSTEM_PROMPT = `Tu tries des annonces de vente pour chiffrer un objet G.I. Joe précis : une figurine, un véhicule ou un playset (base, quartier général, porte-avions).
 Pour chaque titre d'annonce numéroté, dis ce que l'annonce vend réellement, d'après son titre seul.
-Réponds uniquement par un objet JSON : { "annonces": [ { "i": number, "type": "FIGURINE" | "PIECE_OU_ACCESSOIRE" | "VEHICULE" | "LOT" | "AUTRE", "meme_personnage": boolean, "meme_version": boolean, "conditionnement": "SCELLE" | "BOITE" | "LOOSE", "abime": boolean } ] }
-- type : FIGURINE seulement si l'annonce vend UNE figurine entière. Une arme, un casque, un sac, une pièce détachée, une carte ou un blister vide, une fiche : PIECE_OU_ACCESSOIRE. Un véhicule ou un morceau de véhicule, même vendu avec son pilote : VEHICULE. Plusieurs figurines : LOT. Tout autre objet : AUTRE.
-- meme_personnage : le titre nomme le même personnage que la figurine cible.
-- meme_version : même version que la cible. La version se reconnaît au numéro (v1, v2), à l'année ou à la sous-équipe (Tiger Force, Python Patrol…). true seulement si le titre le confirme par au moins un de ces indices et n'en contredit aucun. Une réédition moderne (25th Anniversary, Classified, Retro…) n'est jamais la même version qu'une figurine vintage.
+Réponds uniquement par un objet JSON : { "annonces": [ { "i": number, "type": "FIGURINE" | "VEHICULE" | "PLAYSET" | "PIECE_OU_ACCESSOIRE" | "LOT" | "AUTRE", "meme_personnage": boolean, "meme_version": boolean, "conditionnement": "SCELLE" | "BOITE" | "LOOSE", "abime": boolean } ] }
+- type : FIGURINE seulement si l'annonce vend UNE figurine entière, sans véhicule. VEHICULE si elle vend UN véhicule entier, avec ou sans son pilote. PLAYSET si elle vend UNE base, un quartier général ou un porte-avions entier. Une arme, un casque, un sac, une carte ou un blister vide, une fiche, une boîte vide, une notice, des autocollants, un morceau ou une pièce détachée de figurine, de véhicule ou de playset (canon, coque, roue, missile, verrière) : PIECE_OU_ACCESSOIRE. Plusieurs figurines ou plusieurs véhicules : LOT. Tout autre objet : AUTRE.
+- meme_personnage : le titre nomme le même personnage, le même véhicule ou le même playset que la cible.
+- meme_version : même version que la cible (pour un véhicule ou un playset : même modèle et même édition). La version se reconnaît au numéro (v1, v2), à l'année ou à la sous-équipe (Tiger Force, Python Patrol…). true seulement si le titre le confirme par au moins un de ces indices et n'en contredit aucun. Une réédition moderne (25th Anniversary, Classified, Retro…) n'est jamais la même version qu'une figurine vintage.
 - conditionnement : SCELLE si le titre dit MOC, MOSC, sous blister, sur carte scellée, neuf scellé, MISB ; BOITE si l'emballage est ouvert mais fourni (CIB, complet en boîte, avec sa carte, avec boîte) ; sinon LOOSE.
 - abime : le titre dit cassé, incomplet, pour pièces, à restaurer, ou signale une pièce manquante.
 Dans le doute, réponds false : une annonce douteuse ne doit pas servir de comparable.
@@ -276,20 +341,21 @@ export function judgeUserPrompt(
   titles: string[],
 ): string {
   const cible = [
-    `personnage : ${target.character}`,
+    `type : ${target.kind}`,
+    `nom : ${target.character}`,
     `version : ${target.version === null ? "inconnue" : `v${target.version}`}`,
     `année : ${target.year ?? "inconnue"}`,
     `sous-équipe : ${target.faction}`,
     `conditionnement : ${target.packaging}`,
   ].join(", ");
-  return `Figurine cible : ${cible}.\nAnnonces :\n${titles.map((title, i) => `${i}. ${JSON.stringify(title.replace(/\s+/g, " "))}`).join("\n")}`;
+  return `Objet cible : ${cible}.\nAnnonces :\n${titles.map((title, i) => `${i}. ${JSON.stringify(title.replace(/\s+/g, " "))}`).join("\n")}`;
 }
 
 const answerSchema = z.object({ annonces: z.array(z.unknown()) });
 
 const rowSchema = z.object({
   i: z.coerce.number().int(),
-  type: z.enum(["FIGURINE", "PIECE_OU_ACCESSOIRE", "VEHICULE", "LOT", "AUTRE"]),
+  type: z.enum(LISTING_TYPES),
   meme_personnage: z.boolean(),
   meme_version: z.boolean(),
   conditionnement: z.enum(PACKAGINGS),

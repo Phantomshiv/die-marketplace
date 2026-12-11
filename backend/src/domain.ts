@@ -30,11 +30,16 @@ const percent = z.coerce.number().min(0).max(100).transform(Math.round);
 export const PACKAGINGS = ["SCELLE", "BOITE", "LOOSE"] as const;
 export type Packaging = (typeof PACKAGINGS)[number];
 
+/** Ce que la boutique vend : une figurine, un véhicule entier ou un playset entier (base, QG, porte-avions). */
+export const ITEM_KINDS = ["FIGURINE", "VEHICULE", "PLAYSET"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
 export const visionAnalysisSchema = z.object({
-  /** La boutique ne vend que des figurines G.I. Joe : tout autre objet est refusé. */
-  est_figurine_gi_joe: z.boolean(),
+  /** La boutique ne vend que du G.I. Joe : tout autre objet, ou une pièce détachée seule, est refusé. */
+  est_gi_joe: z.boolean(),
+  type_objet: z.enum(ITEM_KINDS).catch("FIGURINE"),
   nom_objet: z.string().trim().min(1),
-  /** Nom de code seul, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
+  /** Nom de code du personnage, ou nom du véhicule ou du playset, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
   personnage: z.string().trim().default(""),
   version: z.coerce.number().int().min(1).max(99).nullable().catch(null),
   /** SCELLE : jamais ouverte (MOC, MISB). BOITE : ouverte, avec sa carte ou sa boîte (CIB). LOOSE : sans emballage. */
@@ -77,11 +82,15 @@ export interface Comparable {
   kind: ComparableKind;
   /** Prix d'un marchand spécialisé validé par Nizar : pèse plus qu'une annonce de place de marché. */
   reference?: boolean;
+  /** Rayon du marchand de référence : figurine, ou véhicule (qui couvre aussi ses playsets). */
+  referenceKind?: "FIGURINE" | "VEHICULE";
 }
 
-/** Ce qu'un comparable doit être pour compter : la même figurine, dans le même conditionnement. */
+/** Ce qu'un comparable doit être pour compter : le même objet, du même type, dans le même conditionnement. */
 export interface PricingTarget {
   query: string;
+  kind: ItemKind;
+  /** Nom de code du personnage, ou nom du véhicule ou du playset. */
   character: string;
   version: number | null;
   year: number | null;
