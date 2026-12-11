@@ -59,7 +59,9 @@ export function formatErrorLog(item: InboxItem, step: Step, error: Error, date: 
     `Étape : ${step}`,
     `Erreur : ${error.name} : ${error.message}`,
     "",
-    "Corrigez le problème puis redéposez l'élément dans l'Inbox pour relancer le traitement.",
+    item.owner
+      ? `Corrigez le problème puis redéposez l'élément dans le dossier « Collection - ${item.owner} » de l'Inbox pour relancer le traitement et le garder dans cette collection.`
+      : "Corrigez le problème puis redéposez l'élément dans l'Inbox pour relancer le traitement.",
     "",
   ].join("\n");
 }

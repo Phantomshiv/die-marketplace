@@ -185,4 +185,18 @@ describe("pipeline", () => {
     expect(drafts.drafts).toHaveLength(0);
     expect(drive.parentOf(file.id)).toBe(folders.errors);
   });
+
+  it("indique le dossier de collection où redéposer une figurine en échec", async () => {
+    const vision = new FakeVision(new Error("quota LLM dépassé"));
+    const { drive, inbox, folders, deps } = await setup({ vision });
+    const mathieu = await drive.createFolder("Collection - Mathieu", inbox.id);
+    const item = await drive.createFolder("duke", mathieu.id);
+    drive.addFile("face.jpg", "image/jpeg", item.id, png);
+
+    await runOnce(deps);
+
+    expect(drive.parentOf(item.id)).toBe(folders.errors);
+    const log = (await drive.listChildren(item.id)).find((f) => f.name === "erreur.txt");
+    expect(log && drive.readText(log.id)).toContain("dossier « Collection - Mathieu »");
+  });
 });
