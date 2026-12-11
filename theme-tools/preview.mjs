@@ -117,7 +117,7 @@ export const server = createServer(async (req, res) => {
     if (req.method === 'POST' && ['/cart/add.js','/cart/change.js','/cart/add','/cart','/contact'].includes(url.pathname)) {
       const data = await body(req);
       if (url.pathname === '/cart') { res.writeHead(303,{Location:'/checkout'}); return res.end(); }
-      if (url.pathname === '/contact') return send(200,'<h1>Mode démonstration</h1><p>Aucun message envoyé. <a href="/pages/contact">Retour au formulaire</a></p>');
+      if (url.pathname === '/contact') { res.writeHead(303,{Location:'/pages/contact?demo_sent=1'}); return res.end(); }
       const id = Number(data.id); const product = products.find((p) => p.selected_or_first_available_variant.id === id);
       if (!product) return json(404,{description:'Pièce introuvable.'});
       if (url.pathname.includes('/add')) {
@@ -134,7 +134,7 @@ export const server = createServer(async (req, res) => {
     else if (url.pathname.startsWith('/products/')) { const product = products.find((p) => p.handle === url.pathname.split('/').pop()); if (product) { template='product'; extra.product=product; title=product.title; } }
     else if (url.pathname === '/cart') { template='cart'; title='Mon inventaire'; }
     else if (url.pathname === '/search') { template='search'; const q=url.searchParams.get('q') || ''; const found=findProducts(q); extra.search={performed:Boolean(q),terms:q,results:found,results_count:found.length}; title='Recherche'; }
-    else if (url.pathname.startsWith('/pages/')) { const page=pages[url.pathname.split('/').pop()]; if (page) { template=url.pathname.endsWith('/contact') ? 'page.contact' : 'page'; extra.page=page; title=page.title; } }
+    else if (url.pathname.startsWith('/pages/')) { const page=pages[url.pathname.split('/').pop()]; if (page) { template=url.pathname.endsWith('/contact') ? 'page.contact' : 'page'; extra.page={...page}; if (template==='page.contact' && url.searchParams.get('demo_sent')==='1') extra.page.content+='<p class="success-message" role="status">Démonstration : aucun message n’a été envoyé.</p>'; title=page.title; } }
     const checkout = url.pathname === '/checkout';
     if (checkout) title='Paiement — Démonstration';
     if (template === '404' && !checkout) code=404;
