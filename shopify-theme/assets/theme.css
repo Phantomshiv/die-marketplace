@@ -78,6 +78,7 @@ img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;bor
 .scene-actor.is-on span,.scene-actor:hover span,.scene-actor:focus-visible span,.scene-actor:only-child span{opacity:1}
 .scene-stage:hover .scene-actor.is-on:not(:hover) span,.scene-stage:focus-within .scene-actor.is-on:not(:focus-visible) span{opacity:0}
 .scene-actor:focus-visible{outline:0}.scene-actor:focus-visible img{outline:3px solid var(--lime);outline-offset:4px}
+.scene-stage:hover img,.scene-stage:focus-within img{animation-play-state:running,paused}
 @keyframes scene-in{from{opacity:0;transform:translateX(-120%) rotate(-10deg)}}
 @keyframes scene-idle{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-3%) rotate(1.5deg)}}
 @keyframes scene-strike{0%{transform:translateX(0) rotate(-2deg)}25%{transform:translateX(-6%) rotate(-9deg)}55%{transform:translateX(16%) rotate(8deg)}100%{transform:translateX(0) rotate(-1.5deg)}}
