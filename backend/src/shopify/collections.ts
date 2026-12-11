@@ -12,6 +12,8 @@ export interface CollectionSpec {
   tag: string;
   /** Modèle de thème `collection.<suffixe>.json` utilisé pour l'afficher. */
   templateSuffix?: string;
+  /** Vrai : une pièce vendue (stock à zéro) sort de la collection. */
+  inStockOnly?: boolean;
 }
 
 export interface CollectionManager {
@@ -27,12 +29,13 @@ export function ownerTag(owner: string): string {
   return `${OWNER_TAG_PREFIX}${owner}`;
 }
 
-/** Vitrine d'un propriétaire : toutes ses figurines, avec la vue d'ensemble du thème. */
+/** Vitrine d'un propriétaire : ses figurines actuellement en vente, avec la vue d'ensemble du thème. */
 export function ownerCollection(owner: string): CollectionSpec {
   return {
     title: `Collection de ${owner}`,
     tag: ownerTag(owner),
     templateSuffix: OWNER_TEMPLATE_SUFFIX,
+    inStockOnly: true,
   };
 }
 
@@ -106,7 +109,12 @@ export class ShopifyCollections implements CollectionManager {
             ...(spec.templateSuffix ? { templateSuffix: spec.templateSuffix } : {}),
             ruleSet: {
               appliedDisjunctively: false,
-              rules: [{ column: "TAG", relation: "EQUALS", condition: spec.tag }],
+              rules: [
+                { column: "TAG", relation: "EQUALS", condition: spec.tag },
+                ...(spec.inStockOnly
+                  ? [{ column: "VARIANT_INVENTORY", relation: "GREATER_THAN", condition: "0" }]
+                  : []),
+              ],
             },
           },
         },
