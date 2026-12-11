@@ -12,6 +12,7 @@
     {{ 'dm-sans.ttf' | asset_url | preload_tag: as: 'font', type: 'font/ttf', crossorigin: 'anonymous' }}
     {{ 'theme.css' | asset_url | stylesheet_tag }}
     <style>:root { --purple: {{ settings.color_primary }}; --cream: {{ settings.color_background }}; --lime: {{ settings.color_accent }}; }</style>
+    <noscript><style>@media(max-width:800px){.filters{display:block!important;position:static!important;width:100%}.filter-toggle,.filter-close,.mobile-menu-toggle{display:none!important}.mobile-menu[hidden]{display:block!important}}</style></noscript>
     {{ content_for_header }}
     <script src="{{ 'theme.js' | asset_url }}" defer="defer"></script>
   </head>
