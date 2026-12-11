@@ -84,16 +84,20 @@ export function isOriginal(target: PricingTarget, title: string): boolean {
   );
 }
 
+/** Mots du titre, où « version 1 », « ver. 1 » et « v 1 » sont ramenés à « v1 ». */
+function editionTokens(title: string): string[] {
+  return tokens(title)
+    .join(" ")
+    .replace(/\b(?:version|vers|ver|v) (\d{1,2})\b/g, "v$1")
+    .split(" ");
+}
+
 /**
  * Garde-fou sans LLM : le titre confirme l'édition par l'année ou le numéro de version, et ne cite
  * ni autre année ni autre numéro de version. La sous-équipe seule ne suffit pas ; sans année ni version connues, rien ne passe.
  */
 export function confirmsEdition(target: PricingTarget, title: string): boolean {
-  // « version 1 », « ver. 1 », « v 1 » : même numéro de version que « v1 ».
-  const found = tokens(title)
-    .join(" ")
-    .replace(/\b(?:version|vers|ver|v) (\d{1,2})\b/g, "v$1")
-    .split(" ");
+  const found = editionTokens(title);
   const years = found.filter((word) => /^(19[6-9]\d|20[0-4]\d)$/.test(word));
   if (
     target.year !== null &&
@@ -200,7 +204,8 @@ export function judgeReferenceTitle(
     type: sellsOneFigure(title) ? "FIGURINE" : "LOT",
     samePersonnage: true,
     sameVersion:
-      target.version === null || found.includes(`v${target.version}`),
+      target.version === null ||
+      editionTokens(title).includes(`v${target.version}`),
     packaging,
     damaged:
       saysDamaged(title) ||

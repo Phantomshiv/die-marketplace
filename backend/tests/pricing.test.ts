@@ -747,6 +747,19 @@ describe("judgeReferenceTitle", () => {
     });
   });
 
+  it("reconnaît la version écrite en toutes lettres", () => {
+    expect(
+      judged(
+        "1985 VINTAGE ARAH G.I. JOE SNAKE EYES VERSION 2 LOOSE 100% COMPLETE",
+      )?.sameVersion,
+    ).toBe(true);
+    expect(
+      judged(
+        "1985 VINTAGE ARAH G.I. JOE SNAKE EYES VERSION 1 LOOSE 100% COMPLETE",
+      )?.sameVersion,
+    ).toBe(false);
+  });
+
   it("ne prend pas la fiche du personnage pour un second objet", () => {
     for (const suffix of [
       "+ FULL FOIL CARD",
