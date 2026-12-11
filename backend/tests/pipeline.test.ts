@@ -236,4 +236,34 @@ describe("pipeline", () => {
       "dossier « Collection - Mathieu »",
     );
   });
+
+  it("attache le personnage détouré à la fiche créée, sans bloquer la fiche s'il échoue", async () => {
+    const hero = { filename: "personnage.png", mimeType: "image/png", data: png };
+    const attach = vi.fn(async () => undefined);
+    const ok = await setup({ hero: { artist: { draw: async () => hero }, store: { attach } } });
+    const draw = vi.spyOn(ok.deps.hero?.artist ?? { draw: async () => null }, "draw");
+    const item = await ok.drive.createFolder("duke", ok.inbox.id);
+    ok.drive.addFile("1-anim.gif", "image/gif", item.id, png);
+    ok.drive.addFile("2-face.jpg", "image/jpeg", item.id, png);
+    await runOnce(ok.deps);
+    expect(draw.mock.calls[0]?.[0].mimeType).toBe("image/jpeg");
+    expect(attach).toHaveBeenCalledWith(ok.drafts.drafts[0]?.product.id, hero, expect.any(String));
+
+    const error = vi.fn();
+    const failing = await setup({
+      hero: {
+        artist: {
+          draw: async () => {
+            throw new Error("quota image dépassé");
+          },
+        },
+        store: { attach },
+      },
+      logger: { info: () => undefined, error },
+    });
+    failing.drive.addFile("duke.jpg", "image/jpeg", failing.inbox.id, png);
+    const [outcome] = await runOnce(failing.deps);
+    expect(outcome?.status).toBe("processed");
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("quota image dépassé"));
+  });
 });

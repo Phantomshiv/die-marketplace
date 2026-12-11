@@ -14,6 +14,7 @@ import {
   type ListOptions,
 } from "../drive/watcher.js";
 import type { DriveClient } from "../drive/types.js";
+import type { HeroArtist } from "../hero/artist.js";
 import { buildListing } from "../listing/listing.js";
 import type { PricingEngine } from "../pricing/engine.js";
 import {
@@ -22,6 +23,7 @@ import {
   type CollectionManager,
 } from "../shopify/collections.js";
 import type { DraftCreator } from "../shopify/draftCreator.js";
+import type { HeroStore } from "../shopify/hero.js";
 import { generateSku } from "../sku/sku.js";
 import type { VisionClient } from "../vision/client.js";
 
@@ -38,6 +40,8 @@ export interface PipelineDeps {
   drafts: DraftCreator;
   /** Rayons par faction et vitrines par propriétaire, créés à la première figurine concernée. */
   collections?: CollectionManager;
+  /** Personnage détouré du bandeau des pièces maîtresses ; absent, le thème montre la photo. */
+  hero?: { artist: HeroArtist; store: HeroStore };
   logger?: PipelineLogger;
   /** Appelé après création du brouillon : envoi de l'e-mail de validation. */
   onDraftCreated?: (
@@ -136,6 +140,19 @@ export async function analyzeItem(
     images,
   });
   if (product.warning) deps.logger?.error(product.warning);
+
+  // Le modèle d'image ne lit pas les GIF : première photo qu'il sait lire.
+  const photo = images.find((image) => image.mimeType !== "image/gif");
+  if (product.created && deps.hero && photo) {
+    try {
+      const hero = await deps.hero.artist.draw(photo);
+      if (hero) await deps.hero.store.attach(product.id, hero, listing.title);
+      else deps.logger?.error(`Personnage de « ${listing.title} » inexploitable : le bandeau montrera la photo.`);
+    } catch (cause) {
+      // Décor du bandeau : son échec ne doit pas bloquer la fiche.
+      deps.logger?.error(`Personnage de « ${listing.title} » non généré : ${toError(cause).message}`);
+    }
+  }
 
   if (deps.collections) {
     const specs = [
