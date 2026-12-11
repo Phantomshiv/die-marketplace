@@ -181,10 +181,11 @@ describe("ShopifyDraftCreator", () => {
 
   it("ne rattache pas au canal un brouillon sans prix", async () => {
     const { client, operations, fetchImpl } = fakeShopify();
-    await new ShopifyDraftCreator(client, { fetchImpl }).createDraft({
+    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft({
       ...input,
       estimate: { ...input.estimate, confidence: "low", suggestedPrice: null },
     });
+    expect(draft.warning).toContain("cochez le canal");
     expect(operations.some((o) => o.name === "Publish")).toBe(false);
   });
 

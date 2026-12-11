@@ -326,7 +326,11 @@ export class ShopifyDraftCreator implements DraftCreator {
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
     const draft = this.toDraft(data.productSet.product, true);
     // Sans prix, pas de canal : une fiche activée depuis l'admin serait en vente à 0.
-    if (estimate.suggestedPrice === null) return draft;
+    if (estimate.suggestedPrice === null) {
+      draft.warning =
+        "Fiche sans prix, non rattachée au canal Boutique en ligne. Après avoir saisi le prix, publiez avec le bouton de l'e-mail ; activée depuis l'admin, cochez le canal à la main.";
+      return draft;
+    }
     try {
       await this.addToSalesChannel(draft.id);
     } catch (cause) {
