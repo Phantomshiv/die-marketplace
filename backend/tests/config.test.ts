@@ -49,6 +49,8 @@ describe("loadConfig", () => {
     expect(issues.some((i) => i.startsWith("SHOPIFY_STORE_DOMAIN"))).toBe(true);
     expect(issues.some((i) => i.startsWith("JWT_SECRET"))).toBe(true);
     expect(issues.some((i) => i.startsWith("GOOGLE_REFRESH_TOKEN"))).toBe(true);
+    expect(issues.some((i) => i.startsWith("OPENAI_API_KEY"))).toBe(true);
+    expect(issues.some((i) => i.startsWith("SERPAPI_API_KEY"))).toBe(true);
   });
 
   it("refuse un domaine Shopify qui n'est pas en .myshopify.com", () => {
