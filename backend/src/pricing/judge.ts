@@ -39,25 +39,30 @@ function words(list: string): Set<string> {
   return new Set(list.split(" "));
 }
 
-/** Copies, customs, emballages refaits, rééditions modernes et fabricants sous licence : jamais la figurine Hasbro d'origine. */
+/** Copies, customs, emballages refaits et fabricants sous licence : jamais la figurine Hasbro d'origine. */
 const NOT_ORIGINAL = words(
   "repro reproduction replica replique copie fake bootleg custom customs customise customized kitbash " +
-    "resealed reseal recard recarded recarde 25th 30th 50th anniversary classified sigma valor resolute " +
-    "funskool plastirama estrela auriken rubiplas funko super7 reaction",
+    "resealed reseal recard recarded recarde funskool plastirama estrela auriken rubiplas funko super7 reaction",
 );
-const NOT_ORIGINAL_PHRASES = ["re sealed", "re seal", "re card", "retro collection", "pursuit of cobra", "rise of cobra"];
+const NOT_ORIGINAL_PHRASES = ["re sealed", "re seal", "re card"];
+/** Gammes modernes : une réédition ne chiffre pas une figurine vintage. */
+const MODERN_LINES = words("25th 30th 50th anniversary classified sigma valor resolute");
+const MODERN_PHRASES = ["retro collection", "pursuit of cobra", "rise of cobra"];
+/** Dernière année de la gamme vintage (A Real American Hero). */
+const LAST_VINTAGE_YEAR = 1994;
 /** Un emballage annoncé ouvert n'est plus scellé, même si le titre dit MOC. */
 const OPENED = words("opened ouvert ouverte unsealed descelle");
 const SEALED = words("moc mosc misb sealed scelle scellee unopened");
 const SEALED_PHRASES = ["sous blister", "mint on card", "mint on sealed card"];
 
-/** Garde-fou sans LLM : le titre n'annonce ni copie, ni custom, ni emballage refait, ni autre gamme. */
-export function isOriginal(title: string): boolean {
+/** Garde-fou sans LLM : ni copie, ni custom, ni emballage refait ; ni gamme moderne pour une cible vintage. */
+export function isOriginal(target: PricingTarget, title: string): boolean {
   const found = tokens(title);
-  const flat = found.join(" ");
+  const flat = ` ${found.join(" ")} `;
+  const vintage = target.year !== null && target.year <= LAST_VINTAGE_YEAR;
   return (
-    !found.some((word) => NOT_ORIGINAL.has(word)) &&
-    !NOT_ORIGINAL_PHRASES.some((phrase) => ` ${flat} `.includes(` ${phrase} `))
+    !found.some((word) => NOT_ORIGINAL.has(word) || (vintage && MODERN_LINES.has(word))) &&
+    ![...NOT_ORIGINAL_PHRASES, ...(vintage ? MODERN_PHRASES : [])].some((phrase) => flat.includes(` ${phrase} `))
   );
 }
 
@@ -92,7 +97,7 @@ export function provesSealed(title: string): boolean {
 export function isSameFigure(target: PricingTarget, comparable: Comparable, judgement: Judgement): boolean {
   return (
     namesCharacter(target.character, comparable.title) &&
-    isOriginal(comparable.title) &&
+    isOriginal(target, comparable.title) &&
     confirmsEdition(target, comparable.title) &&
     judgement.type === "FIGURINE" &&
     judgement.samePersonnage &&

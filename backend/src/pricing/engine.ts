@@ -185,7 +185,7 @@ export function createPricingEngine(options: PricingEngineOptions): PricingEngin
         const named = fresh.filter(
           (c) =>
             namesCharacter(target.character, c.title) &&
-            isOriginal(c.title) &&
+            isOriginal(target, c.title) &&
             confirmsEdition(target, c.title),
         );
         const candidates = named.slice(0, MAX_JUDGED);

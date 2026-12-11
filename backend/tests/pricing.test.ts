@@ -127,6 +127,12 @@ describe("isValidComparable", () => {
     }
   });
 
+  it("garde les annonces de la gamme moderne pour une figurine moderne", () => {
+    const modern = { ...SNAKE_EYES, year: 2023, version: null };
+    expect(valid(modern, {}, "GI Joe Classified Snake Eyes 2023")).toBe(true);
+    expect(valid(modern, {}, "GI Joe Classified Snake Eyes 2023 custom")).toBe(false);
+  });
+
   it("exige l'année ou le numéro de version dans le titre, sans autre année", () => {
     const dusty = (title: string) =>
       isValidComparable(DUSTY_MOC, { ...listing, title }, { ...SAME_FIGURE, packaging: "SCELLE" });
