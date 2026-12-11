@@ -1,6 +1,6 @@
 # die-marketplace
 
-Marketplace Shopify d'objets rétro et de collection, au style pixel art, dont les fiches produits sont créées automatiquement à partir de photos déposées dans Google Drive.
+Marketplace Shopify d'objets rétro et de collection, dont les fiches produits sont créées automatiquement à partir de photos déposées dans Google Drive.
 
 ```
 Google Drive (photos) -> Vision IA -> Pricing marché -> SKU + fiche -> Shopify (DRAFT) -> e-mail Gmail -> validation en 1 clic -> ACTIVE
@@ -11,7 +11,7 @@ Google Drive (photos) -> Vision IA -> Pricing marché -> SKU + fiche -> Shopify 
 | Dossier | Contenu |
 | --- | --- |
 | `backend/` | Service d'automatisation Node.js / TypeScript (Fastify) |
-| `shopify-theme/` | Thème Shopify pixel art (Liquid, CSS, JS vanilla) |
+| `shopify-theme/` | Thème Shopify G.I. Joe (Liquid, CSS, JS vanilla) |
 | `docs/` | Architecture, variables d'environnement, accès à fournir |
 | `.github/workflows/` | CI : lint, typecheck, tests, build |
 

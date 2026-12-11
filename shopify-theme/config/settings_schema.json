@@ -1,4 +1,4 @@
 [
   {"name":"theme_info","theme_name":"DIE. — Seconde partie","theme_version":"1.0.0","theme_author":"Die Marketplace","theme_documentation_url":"https://github.com/Phantomshiv/die-marketplace","theme_support_url":"https://github.com/Phantomshiv/die-marketplace/issues"},
-  {"name":"Identité et couleurs","settings":[{"type":"text","id":"brand_name","label":"Enseigne","default":"DIE."},{"type":"color","id":"color_primary","label":"Violet","default":"#5131a5"},{"type":"color","id":"color_background","label":"Crème","default":"#f7f5ee"},{"type":"color","id":"color_accent","label":"Vert électrique","default":"#c6f367"}]}
+  {"name":"Identité et couleurs","settings":[{"type":"text","id":"brand_name","label":"Enseigne","default":"DIE."},{"type":"color","id":"color_primary","label":"Couleur principale","default":"#2f4a34"},{"type":"color","id":"color_background","label":"Crème","default":"#f7f5ee"},{"type":"color","id":"color_accent","label":"Vert électrique","default":"#f2c230"}]}
 ]

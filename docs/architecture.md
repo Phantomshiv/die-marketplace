@@ -27,7 +27,7 @@ flowchart LR
   M --> G
   G -- clic admin --> A
   A --> SH
-  SH --> T[Thème pixel art]
+  SH --> T[Thème G.I. Joe]
   W -- succès / échec --> D2[Drive /Marketplace_Traites ou /Marketplace_Erreurs]
 ```
 
