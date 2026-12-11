@@ -73,20 +73,18 @@ export function judgeUserPrompt(target: PricingTarget, titles: string[]): string
   return `Figurine cible : ${cible}.\nAnnonces :\n${titles.map((title, i) => `${i}. ${title}`).join("\n")}`;
 }
 
-const answerSchema = z.object({
-  annonces: z.array(
-    z.object({
-      i: z.coerce.number().int(),
-      type: z.enum(["FIGURINE", "PIECE_OU_ACCESSOIRE", "VEHICULE", "LOT", "AUTRE"]).catch("AUTRE"),
-      meme_personnage: z.boolean().catch(false),
-      meme_version: z.boolean().catch(false),
-      conditionnement: z.enum(PACKAGINGS).catch("LOOSE"),
-      abime: z.boolean().catch(false),
-    }),
-  ),
+const answerSchema = z.object({ annonces: z.array(z.unknown()) });
+
+const rowSchema = z.object({
+  i: z.coerce.number().int(),
+  type: z.enum(["FIGURINE", "PIECE_OU_ACCESSOIRE", "VEHICULE", "LOT", "AUTRE"]),
+  meme_personnage: z.boolean(),
+  meme_version: z.boolean(),
+  conditionnement: z.enum(PACKAGINGS),
+  abime: z.boolean(),
 });
 
-/** Une annonce que le LLM n'a pas jugée est écartée. */
+/** Une annonce que le LLM n'a pas jugée, ou jugée à moitié, est écartée. */
 const UNJUDGED: Judgement = {
   type: "AUTRE",
   samePersonnage: false,
@@ -101,7 +99,10 @@ export function parseJudgeResponse(text: string, count: number): Judgement[] {
   if (start === -1 || end <= start) throw new Error("Tri des comparables : réponse du LLM sans JSON.");
   const parsed = answerSchema.parse(JSON.parse(text.slice(start, end + 1)));
   const result: Judgement[] = Array.from({ length: count }, () => UNJUDGED);
-  for (const row of parsed.annonces) {
+  for (const raw of parsed.annonces) {
+    const checked = rowSchema.safeParse(raw);
+    if (!checked.success) continue;
+    const row = checked.data;
     if (row.i < 0 || row.i >= count) continue;
     result[row.i] = {
       type: row.type,

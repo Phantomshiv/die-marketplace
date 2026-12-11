@@ -132,7 +132,7 @@ describe("LlmComparableJudge", () => {
 
   it("écarte une annonce que le LLM n'a pas jugée ou a mal décrite", () => {
     const judgements = parseJudgeResponse(
-      '{"annonces":[{"i":0,"type":"???","meme_personnage":"oui"},{"i":7,"type":"FIGURINE"}]}',
+      '{"annonces":[{"i":0,"type":"???","meme_personnage":"oui"},{"i":7,"type":"FIGURINE"},{"i":1,"type":"FIGURINE","meme_personnage":true,"meme_version":true}]}',
       2,
     );
     expect(judgements).toEqual([
