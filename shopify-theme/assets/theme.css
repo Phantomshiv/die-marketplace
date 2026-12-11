@@ -79,6 +79,7 @@ img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;bor
 .scene-stage:hover .scene-actor.is-on:not(:hover) span,.scene-stage:focus-within .scene-actor.is-on:not(:focus-visible) span{opacity:0}
 .scene-actor:focus-visible{outline:0}.scene-actor:focus-visible img{outline:3px solid var(--lime);outline-offset:4px}
 .scene-stage:hover img,.scene-stage:focus-within img{animation-play-state:running,paused}
+@media(prefers-reduced-motion:reduce){.scene-box:after{display:none}.scene-stage{padding-bottom:14px}.scene-actor{flex-direction:column;align-items:center;justify-content:flex-end}.scene-actor img{flex:0 1 auto;min-height:0}.scene-actor span{position:static;flex:none;height:auto;padding:6px 0 0;font-size:11px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;opacity:1}}
 @keyframes scene-in{from{opacity:0;transform:translateX(-120%) rotate(-10deg)}}
 @keyframes scene-idle{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-3%) rotate(1.5deg)}}
 @keyframes scene-strike{0%{transform:translateX(0) rotate(-2deg)}25%{transform:translateX(-6%) rotate(-9deg)}55%{transform:translateX(16%) rotate(8deg)}100%{transform:translateX(0) rotate(-1.5deg)}}
