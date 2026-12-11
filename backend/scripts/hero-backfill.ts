@@ -21,9 +21,14 @@ const shopify = new ShopifyClient({
   apiVersion: process.env.SHOPIFY_API_VERSION?.trim() || "2026-10",
 });
 const endpoint = process.env.GEMINI_ENDPOINT?.trim();
+const model = process.env.HERO_IMAGE_MODEL?.trim() || undefined;
+if (model === "off") {
+  console.log("HERO_IMAGE_MODEL=off : génération des personnages désactivée, rien à faire.");
+  process.exit(0);
+}
 const artist = new GeminiHeroArtist({
   apiKey: required("GEMINI_API_KEY"),
-  model: process.env.HERO_IMAGE_MODEL?.trim() || undefined,
+  model,
   endpoint: endpoint === "vertex" ? "vertex" : "ai-studio",
 });
 const store = new ShopifyHeroStore(shopify);
