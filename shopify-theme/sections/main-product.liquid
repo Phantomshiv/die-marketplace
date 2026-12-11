@@ -19,8 +19,10 @@
     endif
   endfor
   assign faction_collection = nil
+  assign platform_key = platform | downcase | strip
   for product_collection in product.collections
-    if product_collection.title == platform
+    assign collection_key = product_collection.title | downcase | strip
+    if collection_key == platform_key
       assign faction_collection = product_collection
       break
     endif
