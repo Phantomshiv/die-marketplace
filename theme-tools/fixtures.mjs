@@ -14,7 +14,7 @@ export const products = definitions.map(([handle, title, vendor, platform, year,
   const photo = { src: `/assets/${image}`, alt: `${title}, vue d’illustration — ce n’est pas une photo d’un objet en vente`, width: 1000, height: 1000 };
   const market = { currency: 'EUR', low: Math.round(price / 100 * .85), high: Math.round(price / 100 * 1.15), sample_size: 12 + i, estimated_at: '2026-12-10', references: [] };
   return {
-    id: i + 1, handle, title, vendor, type: 'Consoles', object_type: 'product', url: `/products/${handle}`, price, available, description: `<p>Un morceau d’histoire du jeu vidéo, prêt pour une nouvelle collection.</p><p>Modèle ${platform} de ${year}. Consultez la fiche d’expertise pour l’état et les éléments inclus.</p><p><strong>Démonstration :</strong> produit, état, prix et comparables fictifs. Les photos sont des illustrations du modèle, pas celles d’un exemplaire à vendre.</p>`,
+    id: i + 1, handle, title, vendor, published_at: new Date(Date.UTC(2026,11,10,12-i)).toISOString(), type: 'Consoles', object_type: 'product', url: `/products/${handle}`, price, available, description: `<p>Un morceau d’histoire du jeu vidéo, prêt pour une nouvelle collection.</p><p>Modèle ${platform} de ${year}. Consultez la fiche d’expertise pour l’état et les éléments inclus.</p><p><strong>Démonstration :</strong> produit, état, prix et comparables fictifs. Les photos sont des illustrations du modèle, pas celles d’un exemplaire à vendre.</p>`,
     featured_image: photo, images: [photo, { ...photo, alt: `${title}, illustration agrandie` }],
     selected_or_first_available_variant: { id: 1001 + i, sku: `DIE-CON-2612-${String(i + 1).padStart(4, '0')}`, inventory_quantity: available ? 1 : 0 },
     metafields: {

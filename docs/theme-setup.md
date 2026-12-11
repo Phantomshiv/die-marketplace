@@ -14,6 +14,8 @@ Le bandeau de démonstration, les pages explicatives et le checkout simulé sign
 4. Dans l’éditeur, configurer l’enseigne, les couleurs, le menu, les liens des rayons, les collections mises en avant et une photo éditoriale. La photo de Game Boy jaune incluse est éditoriale, pas une promesse de stock.
 5. Créer `notre-histoire`, `faq`, `contact` dans Pages ; affecter le modèle `page.contact` au contact. Les liens du menu principal peuvent être remplacés dans le réglage de l’en-tête. Adapter les textes de présentation au vendeur réel.
 
+L’étagère d’accueil trie les produits chargés par date de publication décroissante. Pour un catalogue de plus de 50 pièces, sélectionner une collection « Nouveautés » dont l’ordre Shopify est « plus récents » : Liquid ne charge par défaut que les 50 premiers produits d’une collection.
+
 ## Filtres et recherche
 
 Installer/configurer l’application gratuite **Shopify Search & Discovery**, puis activer les filtres : type de produit, plateforme, époque, état, prix et disponibilité. Le thème rend `collection.filters` sans liste codée en dur. Les tris viennent de `collection.sort_options`. La recherche prédictive appelle `/search/suggest.json`, puis le formulaire normal prend le relais avec `type=product`. Champs : titre, vendeur, SKU, type et tags. Enrichir les tags/titres avec la plateforme si elle n’y figure pas : l’API prédictive ne cherche pas un metafield arbitraire.
