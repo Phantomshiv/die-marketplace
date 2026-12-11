@@ -37,6 +37,7 @@ npm run dev               # http://localhost:3000/healthz
 
 - [Architecture](docs/architecture.md)
 - [Variables d'environnement et accès à fournir](docs/configuration.md)
+- [Déploiement et maintenance](docs/deployment.md)
 - [Plan de croissance](docs/growth-plan.md)
 
 ## Avancement
@@ -45,4 +46,4 @@ npm run dev               # http://localhost:3000/healthz
 - [x] Phase 2 : backend IA et pricing engine
 - [x] Phase 3 : Gmail et endpoints de validation
 - [ ] Phase 4 : thème Shopify rétro pixel
-- [ ] Phase 5 : documentation et déploiement
+- [x] Phase 5 : documentation et déploiement
