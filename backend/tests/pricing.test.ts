@@ -130,6 +130,21 @@ describe("LlmComparableJudge", () => {
     expect(judgements[0]?.packaging).toBe("SCELLE");
   });
 
+  it("juge les titres par lots et garde l'ordre", async () => {
+    const row = (i: number, type: string) =>
+      `{"i":${i},"type":"${type}","meme_personnage":true,"meme_version":true,"conditionnement":"SCELLE","abime":false}`;
+    const completeText = vi
+      .fn()
+      .mockResolvedValueOnce(`{"annonces":[${row(0, "FIGURINE")}]}`)
+      .mockResolvedValueOnce(`{"annonces":[${row(0, "LOT")}]}`);
+    const titles = Array.from({ length: 21 }, (_, i) => `Dusty ${i}`);
+    const judgements = await new LlmComparableJudge({ completeText }).judge(DUSTY_MOC, titles);
+    expect(completeText).toHaveBeenCalledTimes(2);
+    expect(judgements).toHaveLength(21);
+    expect(judgements[0]?.type).toBe("FIGURINE");
+    expect(judgements[20]?.type).toBe("LOT");
+  });
+
   it("écarte une annonce que le LLM n'a pas jugée ou a mal décrite", () => {
     const judgements = parseJudgeResponse(
       '{"annonces":[{"i":0,"type":"???","meme_personnage":"oui"},{"i":7,"type":"FIGURINE"},{"i":1,"type":"FIGURINE","meme_personnage":true,"meme_version":true}]}',

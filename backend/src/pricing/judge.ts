@@ -115,12 +115,19 @@ export function parseJudgeResponse(text: string, count: number): Judgement[] {
   return result;
 }
 
+/** Taille de lot : la réponse JSON doit tenir dans la limite de sortie du LLM. */
+export const JUDGE_BATCH = 20;
+
 export class LlmComparableJudge implements ComparableJudge {
   constructor(private readonly llm: TextLlm) {}
 
   async judge(target: PricingTarget, titles: string[]): Promise<Judgement[]> {
-    if (titles.length === 0) return [];
-    const text = await this.llm.completeText(JUDGE_SYSTEM_PROMPT, judgeUserPrompt(target, titles));
-    return parseJudgeResponse(text, titles.length);
+    const result: Judgement[] = [];
+    for (let start = 0; start < titles.length; start += JUDGE_BATCH) {
+      const batch = titles.slice(start, start + JUDGE_BATCH);
+      const text = await this.llm.completeText(JUDGE_SYSTEM_PROMPT, judgeUserPrompt(target, batch));
+      result.push(...parseJudgeResponse(text, batch.length));
+    }
+    return result;
   }
 }
