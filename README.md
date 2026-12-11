@@ -29,6 +29,8 @@ npm run dev               # http://localhost:3000/healthz
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Vérification des types |
 | `npm test` | Tests unitaires (Vitest) |
+| `npm run test:pipeline` | Simulation du pipeline complet, sans réseau ni clé (voir ci-dessous) |
+| `npm run google:auth` | Génère le refresh token Google (Drive + Gmail) |
 | `npm run build` | Compilation vers `dist/` |
 
 ## Documentation
@@ -39,7 +41,7 @@ npm run dev               # http://localhost:3000/healthz
 ## Avancement
 
 - [x] Phase 1 : setup et architecture
-- [ ] Phase 2 : backend IA et pricing engine
+- [x] Phase 2 : backend IA et pricing engine
 - [ ] Phase 3 : Gmail et endpoints de validation
 - [ ] Phase 4 : thème Shopify rétro pixel
 - [ ] Phase 5 : documentation et déploiement

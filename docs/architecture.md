@@ -40,11 +40,11 @@ flowchart LR
 | Validation | Zod | Configuration et sorties structurées du LLM validées par le même outil |
 | Tests | Vitest | Rapide, ESM natif |
 | Shopify | Admin API GraphQL, jeton obtenu par client credentials grant | Correspond à l'app Dev Dashboard (client ID + secret) ; jeton de 24 h renouvelé automatiquement |
-| Surveillance Drive | Scrutation périodique (`changes.list` + page token) | Les webhooks Drive expirent et exigent un domaine vérifié ; la scrutation reste fiable sans infrastructure |
+| Surveillance Drive | Scrutation périodique du contenu de l'Inbox (`files.list`) | Les webhooks Drive expirent et exigent un domaine vérifié. Un élément traité quitte l'Inbox, la scrutation est donc idempotente sans base de données |
 | Authentification Google | OAuth 2.0 avec refresh token | Un compte de service ne peut pas envoyer de mail depuis une adresse Gmail personnelle |
 | Liens d'action e-mail | JWT HS256 à durée limitée, usage unique | Publication en 1 clic sans session |
 
-## Modules du backend (prévus)
+## Modules du backend
 
 | Module | Rôle | Phase |
 | --- | --- | --- |
@@ -53,6 +53,8 @@ flowchart LR
 | `vision` | Identification de l'objet et de son état, sortie JSON validée | 2 |
 | `pricing` | Collecte des comparables, filtrage des valeurs aberrantes, bas / médian / haut, coefficient d'état | 2 |
 | `sku` | SKU déterministe `[CAT]-[ANNEE]-[CODE_NOM]-[ETAT]-[ID]` | 2 |
+| `listing` | Titre, description HTML (transparence état et prix), tags | 2 |
+| `pipeline` | Enchaînement des étapes, archivage Traités / Erreurs, scrutation | 2 |
 | `shopify` | Création du produit `DRAFT`, médias, metafields `custom.*` | 2 |
 | `mail` | E-mail HTML de validation | 3 |
 | `actions` | Endpoints publier / rejeter protégés par JWT | 3 |
@@ -63,7 +65,30 @@ flowchart LR
 - Un sous-dossier de l'Inbox = un produit (plusieurs photos).
 - Une image seule à la racine de l'Inbox = un produit à photo unique.
 - Succès : déplacement vers `Marketplace_Traites`.
-- Échec : déplacement vers `Marketplace_Erreurs` avec un fichier `.txt` de log.
+- Échec : déplacement vers `Marketplace_Erreurs` avec un fichier `.txt` de log (étape en échec et message). Redéposer l'élément dans l'Inbox relance le traitement.
+- `Marketplace_Traites` et `Marketplace_Erreurs` sont des sous-dossiers de l'Inbox, créés au premier passage.
+- Un dépôt n'est traité qu'après `DRIVE_SETTLE_SECONDS` sans modification, pour ne pas saisir un envoi en cours.
+- Formats d'image acceptés : JPEG, PNG, WebP, GIF (10 photos au plus par produit). Un dépôt sans image exploitable (HEIC par exemple) part en Erreurs.
+
+## Pricing
+
+1. Requête de marché rédigée par le LLM (nom, plateforme, région).
+2. Sources interrogées en parallèle : ventes eBay réussies (SerpApi), annonces actives Etsy / Leboncoin (SerpApi, Google Shopping), annonces eBay actives (API Browse). Une source en panne n'arrête pas les autres.
+3. Filtre de pertinence : le titre doit reprendre au moins la moitié des mots de la requête.
+4. Les ventes réussies priment ; les annonces actives ne complètent l'échantillon que s'il y a moins de 5 ventes. Moins de 3 comparables : l'élément part en Erreurs.
+5. Valeurs aberrantes écartées par la règle de Tukey (1,5 x écart interquartile), puis prix bas, médian et haut.
+6. Prix suggéré = médian x coefficient d'état : `MINT` 1,2 ; `NEAR_MINT` 1,1 ; `GOOD` 1 ; `FAIR` 0,7 ; `POOR` 0,4.
+7. Les 3 comparables les plus proches de la médiane sont conservés comme références.
+
+## Idempotence et reprise
+
+Chaque brouillon porte un tag `drive-<identifiant Drive du dépôt>`. Avant de créer un brouillon, le backend cherche ce tag dans Shopify et réutilise le produit existant, même si une nouvelle analyse a changé l'état ou l'année (donc le SKU). Un arrêt entre la création du brouillon et l'archivage Drive, ou un dépôt remis dans l'Inbox, ne crée donc pas de doublon.
+
+La création du produit n'est jamais rejouée après un timeout ou une erreur serveur de Shopify (elle a pu aboutir) : l'élément part en Erreurs et le redéposer retrouve le brouillon par son tag.
+
+Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite.
+
+Chaque produit est une pièce unique : stock suivi, quantité 1, survente interdite.
 
 ## Metafields Shopify
 
@@ -73,3 +98,7 @@ flowchart LR
 | `custom.rarity_score` | `number_integer` | 0 à 100 |
 | `custom.market_comps` | `json` | Prix bas / médian / haut et 3 URLs de comparables |
 | `custom.ai_confidence` | `number_integer` | 0 à 100 |
+| `custom.defects` | `list.single_line_text_field` | Défauts détectés |
+| `custom.year` | `number_integer` | Année estimée (absent si inconnue) |
+| `custom.has_box`, `custom.has_manual`, `custom.is_complete` | `boolean` | Boîte, notice, complet |
+| `custom.special_edition` | `boolean` | Édition spéciale |

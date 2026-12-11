@@ -54,7 +54,9 @@ describe("loadConfig", () => {
   });
 
   it("refuse un domaine Shopify qui n'est pas en .myshopify.com", () => {
-    expect(issuesOf({ ...validEnv, SHOPIFY_STORE_DOMAIN: "https://shop.example.com" })).toHaveLength(1);
+    expect(
+      issuesOf({ ...validEnv, SHOPIFY_STORE_DOMAIN: "https://shop.example.com" }),
+    ).toHaveLength(1);
   });
 
   it("exige la clé du fournisseur LLM sélectionné", () => {
