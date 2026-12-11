@@ -84,7 +84,14 @@ function cartData(items) {
   const lines = [...items.entries()].map(([id, properties]) => { const product = products.find((p) => p.selected_or_first_available_variant.id === id); return { id,variant_id:id,key:String(id),quantity:1,product_title:product.title,product,properties,price:product.price,final_line_price:product.price,url:product.url,image:product.featured_image.src,url_to_remove:`/cart/change?id=${id}&quantity=0` }; });
   return { items:lines,item_count:lines.length,total_price:lines.reduce((s,i) => s+i.price,0),currency:{iso_code:'EUR'},taxes_included:true };
 }
-async function body(req) { let value = ''; for await (const chunk of req) { value += chunk; if (value.length > 16384) throw new Error('Requête trop longue'); } return req.headers['content-type']?.includes('application/json') ? JSON.parse(value) : Object.fromEntries(new URLSearchParams(value)); }
+async function body(req) {
+  const chunks=[]; let size=0;
+  for await (const chunk of req) { size+=chunk.length; if (size>16384) throw new Error('Requête trop longue'); chunks.push(chunk); }
+  const value=Buffer.concat(chunks); const type=req.headers['content-type'] || '';
+  if (type.includes('application/json')) return JSON.parse(value.toString());
+  if (type.includes('multipart/form-data')) return Object.fromEntries(await new Response(value,{headers:{'Content-Type':type}}).formData());
+  return Object.fromEntries(new URLSearchParams(value.toString()));
+}
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const send = (code, data, type='text/html; charset=utf-8') => { res.writeHead(code, { 'Content-Type':type, 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store' }); res.end(data); };

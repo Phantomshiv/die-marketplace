@@ -33,6 +33,12 @@ test('single-item cart rejects sold stock, deduplicates and isolates sessions', 
   assert.equal((await (await get('/cart.js')).json()).item_count,0);
   const removed=await (await post('/cart/change.js',{id:'1001',quantity:0})).json(); assert.equal(removed.total_price,0);
 });
+test('browser multipart product form is accepted with its condition property', async () => {
+  const first=await get('/cart.js'); const cookie=first.headers.get('set-cookie').split(';')[0];
+  const form=new FormData(); form.set('id','1001'); form.set('quantity','1'); form.set('properties[État]','Très bon état');
+  const response=await get('/cart/add.js',{method:'POST',headers:{Cookie:cookie},body:form});
+  assert.equal(response.status,200); const cart=await response.json(); assert.equal(cart.total_price,8990); assert.equal(cart.items[0].properties['État'],'Très bon état');
+});
 test('structured data has a numeric EUR offer and does not mistake mint for new', async () => {
   const html=await (await get('/products/game-boy-color-collection')).text();
   const json=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
