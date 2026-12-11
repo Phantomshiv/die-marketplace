@@ -151,6 +151,20 @@ describe("e-mail de validation", () => {
     }
   });
 
+  it("reprend l'avertissement d'un brouillon non rattaché au canal", () => {
+    const warned = buildValidationEmail({
+      from: "boutique@example.com",
+      to: "admin@example.com",
+      result: { ...result, product: { ...result.product, warning: "Canal non rattaché" } },
+      links,
+      mainImage: image,
+      ttlHours: 72,
+    });
+    expect(warned.html).toContain("Canal non rattaché");
+    expect(warned.text).toContain("Canal non rattaché");
+    expect(email.html).not.toContain("border:2px solid #b13e53");
+  });
+
   it("échappe le texte venu de l'analyse", () => {
     const hostile = buildValidationEmail({
       from: "boutique@example.com",

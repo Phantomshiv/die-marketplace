@@ -117,6 +117,9 @@ export function buildValidationEmail(
     ),
     button("Archiver / Rejeter", links.reject, "#b13e53", "#ffffff"),
     `</table>`,
+    result.product.warning
+      ? `<p style="margin:16px 0 0;padding:10px;border:2px solid #b13e53">${escapeHtml(result.product.warning)}</p>`
+      : "",
     `<p style="margin:16px 0 0;font-size:12px;color:#566c86">Le produit reste en brouillon tant que vous ne le publiez pas. ` +
       `Ces liens sont valables ${ttlHours} h ; une confirmation est demandée avant de publier ou d'archiver.</p>`,
     `</td></tr></table></body></html>`,
@@ -139,6 +142,7 @@ export function buildValidationEmail(
       (reference) => `- ${price(reference.price)} ${reference.url}`,
     ),
     "",
+    ...(result.product.warning ? [result.product.warning, ""] : []),
     `Publier au prix suggéré : ${links.publish}`,
     `Ouvrir dans l'admin Shopify : ${links.edit}`,
     `Archiver / Rejeter : ${links.reject}`,
