@@ -147,7 +147,7 @@ export function saysDamaged(title: string): boolean {
 
 /** Mots d'un titre qui ne vend pas une figurine seule et entière : lot, carte seule, pièces, papiers. */
 const NOT_ONE_FIGURE = words(
-  "lot lots bundle cardback cardbacks backer filecard filecards parts part accessory accessories " +
+  "lot lots bundle cardback cardbacks backer filecard filecards " +
     "blueprint blueprints instructions catalog sticker stickers",
 );
 const NOT_ONE_FIGURE_PHRASES = [

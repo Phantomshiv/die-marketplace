@@ -738,6 +738,15 @@ describe("judgeReferenceTitle", () => {
     ).toBe(false);
   });
 
+  it("garde comme figurine incomplète un exemplaire auquel il manque des pièces", () => {
+    expect(
+      judged("1985 VINTAGE ARAH G.I. JOE SNAKE EYES V2 LOOSE MISSING PARTS"),
+    ).toMatchObject({
+      type: "FIGURINE",
+      damaged: true,
+    });
+  });
+
   it("ne prend pas la fiche du personnage pour un second objet", () => {
     for (const suffix of [
       "+ FULL FOIL CARD",
