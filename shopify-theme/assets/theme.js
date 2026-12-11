@@ -133,3 +133,21 @@
     form.addEventListener('focusout', () => { setTimeout(() => { if (!form.contains(document.activeElement)) close(); }, 0); });
   });
 })();
+(() => {
+  // Scène animée : chaque personnage choisi passe à son tour sur le devant ; immobile si le visiteur réduit les animations.
+  document.querySelectorAll('[data-scene]').forEach((stage) => {
+    const actors = [...stage.children];
+    if (actors.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let current = -1;
+    const next = () => {
+      if (stage.matches(':hover, :focus-within')) return;
+      actors[current]?.classList.remove('is-on');
+      current = (current + 1) % actors.length;
+      actors[current].classList.add('is-on');
+      if (stage.scrollWidth > stage.clientWidth) stage.scrollTo({ left: actors[current].offsetLeft - (stage.clientWidth - actors[current].offsetWidth) / 2, behavior: 'smooth' });
+    };
+    stage.classList.add('is-live');
+    setTimeout(next, 900);
+    setInterval(next, 2800);
+  });
+})();

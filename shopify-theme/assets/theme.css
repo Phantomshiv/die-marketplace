@@ -60,4 +60,25 @@ img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;bor
 .battle-caption{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;background:var(--ink);color:var(--cream)}
 .battle-caption .pixel{color:var(--lime)}
 .battle-caption ul{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;margin:0;padding:0;font-size:13px}
+.scene{margin-block:36px}
+.scene-head{margin-bottom:14px}
+.scene-head h2{margin:4px 0 0}
+.scene-box{position:relative;border:2px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#7d9a55 0,#3d5c3a 34%,#1b2a1d 72%,#10170f 100%)}
+.scene-box:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,#fff 0 2px,transparent 0 46px);opacity:.05}
+.scene-box:after{content:'';position:absolute;inset:auto 0 0;height:44px;background:var(--ink)}
+.scene-stage{display:flex;align-items:flex-end;gap:6px;height:clamp(230px,30vw,380px);padding:22px 16px 52px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.scene-actor{flex:0 1 190px;margin-inline:auto;min-width:84px;height:100%;display:flex;align-items:flex-end;justify-content:center;z-index:1}
+.scene-actor img{width:auto!important;max-width:100%;height:auto;max-height:100%;object-fit:contain;object-position:bottom;transform-origin:bottom;filter:drop-shadow(0 10px 8px #000a);transition:filter .45s,scale .45s cubic-bezier(.3,1.5,.5,1);animation:scene-in .7s cubic-bezier(.2,.9,.3,1) calc(var(--i)*.14s) backwards,scene-idle 2.4s ease-in-out calc(.7s + var(--i)*.37s) infinite alternate}
+.scene-actor .scene-photo{max-height:82%;border:3px solid #fff;border-radius:6px}
+.scene-actor span{position:absolute;inset:auto 0 0;height:44px;padding-inline:16px;line-height:44px;z-index:3;color:var(--cream);font-weight:700;font-size:14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .3s;pointer-events:none}
+.scene-stage.is-live .scene-actor:not(.is-on):not(:hover):not(:focus-visible) img{filter:drop-shadow(0 10px 8px #000a) brightness(.55) saturate(.7)}
+.scene-actor.is-on,.scene-actor:hover,.scene-actor:focus-visible{z-index:2}
+.scene-actor.is-on img,.scene-actor:hover img,.scene-actor:focus-visible img{scale:1.14}
+.scene-actor.is-on img{animation:scene-strike .9s cubic-bezier(.5,0,.3,1),scene-idle 2.4s ease-in-out .9s infinite alternate}
+.scene-actor.is-on span,.scene-actor:hover span,.scene-actor:focus-visible span,.scene-actor:only-child span{opacity:1}
+.scene-stage:hover .scene-actor.is-on:not(:hover) span,.scene-stage:focus-within .scene-actor.is-on:not(:focus-visible) span{opacity:0}
+.scene-actor:focus-visible{outline:0}.scene-actor:focus-visible img{outline:3px solid var(--lime);outline-offset:4px}
+@keyframes scene-in{from{opacity:0;transform:translateX(-120%) rotate(-10deg)}}
+@keyframes scene-idle{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-3%) rotate(1.5deg)}}
+@keyframes scene-strike{0%{transform:translateX(0) rotate(-2deg)}25%{transform:translateX(-6%) rotate(-9deg)}55%{transform:translateX(16%) rotate(8deg)}100%{transform:translateX(0) rotate(-1.5deg)}}
 @media(max-width:700px){.fighter:nth-of-type(1){left:3%}.fighter:nth-of-type(2){right:3%}.fighter:nth-of-type(3){left:24%}.fighter:nth-of-type(4){right:24%}}

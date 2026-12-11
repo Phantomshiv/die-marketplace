@@ -1,0 +1,13 @@
+{% comment %} Zone d'animation : les fiches choisies à la main dans le metafield de collection `custom.scene` (liste de produits). {% endcomment %}
+{% liquid
+  assign scene_title = collection.metafields.custom.scene_title.value | default: section.settings.heading
+  assign cast_count = 0
+%}
+{% capture cast %}{% for item in collection.metafields.custom.scene.value %}{% unless item.available and item.featured_image %}{% continue %}{% endunless %}{% if cast_count >= 8 %}{% break %}{% endif %}{% assign hero = item.metafields.custom.hero.value %}<a class="scene-actor" href="{{ item.url }}" style="--i:{{ cast_count }}">{% if hero %}{{ hero | image_url: width: 480 | image_tag: alt: '', loading: 'lazy', sizes: '200px' }}{% else %}{{ item.featured_image | image_url: width: 480 | image_tag: class: 'scene-photo', alt: '', loading: 'lazy', sizes: '200px' }}{% endif %}<span>{{ item.title | escape }}</span></a>{% assign cast_count = cast_count | plus: 1 %}{% endfor %}{% endcapture %}
+{% if cast_count > 0 and current_page == 1 %}
+<section class="scene wrap" aria-labelledby="scene-title">
+  <div class="scene-head"><p class="eyebrow purple">{% render 'icon', name: 'star' %} EN SCÈNE</p><h2 id="scene-title">{{ scene_title | escape }}</h2></div>
+  <div class="scene-box"><div class="scene-stage" data-scene>{{ cast }}</div></div>
+</section>
+{% endif %}
+{% schema %}{"name":"Scène animée","settings":[{"type":"text","id":"heading","label":"Titre par défaut","default":"Les personnages à l’honneur"}]}{% endschema %}
