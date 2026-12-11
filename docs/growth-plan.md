@@ -8,13 +8,35 @@ Les faits vérifiés sont sourcés. Ce qui n'est pas sourcé est une hypothèse 
 
 Le code actuel est une boutique à **un seul vendeur** : l'administrateur dépose des photos dans Drive, le backend estime le prix et crée un brouillon Shopify, puis l'administrateur valide (voir [architecture](architecture.md)).
 
-La vision est une **marketplace** : n'importe quel collectionneur expose sa collection, voit sa valeur, reçoit des offres et vend au plus offrant ; nous prenons 10 %. Shopify ne fait pas cela nativement. Il manque trois briques avant le lancement :
+La vision est une **marketplace** : n'importe quel collectionneur expose sa collection, voit sa valeur, reçoit des offres et vend au plus offrant ; nous prenons 10 %.
 
-| Brique | Pourquoi | Piste |
-| --- | --- | --- |
-| Comptes vendeurs | Chaque collectionneur gère ses fiches | App multi-vendeurs. Exemple : [Webkul MultiVendor Marketplace](https://apps.shopify.com/multi-vendor-marketplace), dès 30 $/mois (7 vendeurs actifs au plan Starter), commissions configurables, versements automatisés, modèle « Auction » ; note 4,7 sur 367 avis (décembre 2026) |
-| Offres / enchères | « Vendre au plus offrant » | App d'offres ou d'enchères Shopify, ou module maison dans le backend |
-| Reversement des fonds | Payer le vendeur moins 10 % | Selon l'app : versement automatisé (Stripe Connect, PayPal) ou manuel. À valider avant le lancement : obligations KYC et déclaration fiscale des revenus des vendeurs (DAC7 dans l'UE) |
+### Modèle retenu : dépôt-vente 100 % Shopify, sans app multi-vendeurs
+
+La boutique reste le **seul marchand Shopify**. Les collectionneurs sont des **déposants** : nous vendons leurs pièces pour leur compte et leur reversons 90 % du prix. Tout repose sur des fonctions natives de Shopify et sur le backend existant :
+
+| Brique | Solution Shopify native |
+| --- | --- |
+| Comptes vendeurs | Comptes clients Shopify, tag `deposant`. Chaque fiche porte un metafield `custom.seller` (le client déposant). |
+| Dépôt d'une collection | Formulaire « Vendre ma collection » sur la boutique : le déposant envoie ses photos, qui suivent le pipeline existant (vision IA, prix marché, brouillon Shopify, validation en 1 clic). |
+| Offres / plus offrant | Bouton « Faire une offre » sur la fiche, relié au backend. Offre acceptée : [`draftOrderCreate`](https://shopify.dev/docs/api/admin-graphql/latest/mutations/draftOrderCreate) au prix de l'offre, puis [`draftOrderInvoiceSend`](https://shopify.dev/docs/api/admin-graphql/latest/mutations/draftOrderInvoiceSend), qui envoie à l'acheteur un lien de paiement sécurisé du checkout Shopify (scope `write_draft_orders`). Mode « plus offrant » : offres ouvertes pendant N jours, la plus haute gagne ; si elle ne paie pas sous 48 h, la suivante est sollicitée. |
+| Stockage des offres et des reversements | Metaobjects Shopify (`offer`, `payout`) : pas de base de données, comme le prévoit [DECISIONS](DECISIONS.md). |
+| Reversement des fonds | Webhook `orders/paid` : le backend enregistre 90 % dû au déposant. Virement (SEPA, PayPal ou Wise) après réception par l'acheteur ou à la fin du délai de retour. |
+| Collection en ligne | Espace client : pièces déposées, en vente et vendues, avec leur valeur estimée. |
+
+**Deux variantes logistiques** (à tester) :
+
+- **Expédition directe** (par défaut) : le déposant expédie à l'acheteur après la vente, et les fonds sont retenus jusqu'à réception. Pas de stock chez nous.
+- **Dépôt physique** (pièces de valeur) : la pièce nous est envoyée avant la mise en vente. Nous l'authentifions, la photographions et l'expédions. Plus de confiance, mais un coût logistique.
+
+**Avantages :** aucun abonnement d'app ; le pipeline existant est réutilisé tel quel ; chaque fiche est validée par nous (qualité, lutte contre les reproductions) ; le paiement se fait par le checkout Shopify.
+
+**Limites :** nous validons chaque fiche (à automatiser pour les estimations à forte confiance de l'IA) ; nous gérons les reversements ; la boutique est responsable vis-à-vis de l'acheteur (SAV, retours).
+
+**À valider avant le lancement :**
+
+- Avec le support Shopify : vendre en dépôt-vente avec Shopify Payments (la liste des activités interdites n'a pas pu être vérifiée ici).
+- Avec un expert-comptable : TVA (la boutique vend en son nom ; régime de la marge sur les biens d'occasion possible) et obligations déclaratives liées aux déposants.
+- Un contrat de dépôt-vente accepté par chaque déposant (commission, délais de reversement, retours, pièces non conformes).
 
 Atout déjà construit : le **moteur de prix** (vision IA + ventes eBay réussies + annonces Etsy / Leboncoin). C'est exactement la promesse « voir le vrai prix de sa collection ». C'est notre principal levier d'acquisition (section 4).
 
@@ -48,7 +70,7 @@ Conséquence : viser en priorité les **vendeurs de pièces de valeur** (collect
 | Webhooks (`orders/create`, `orders/paid`, `products/create`) | Événements en temps réel | Abonnement depuis l'app |
 | [Web Pixels API](https://shopify.dev/docs/api/web-pixels-api) | Entonnoir : page vue, ajout au panier, checkout | Pixel d'app ou pixel personnalisé |
 | Google Analytics 4, Google Search Console | Sources de trafic, requêtes SEO | Comptes Google du propriétaire |
-| App multi-vendeurs / offres | Offres faites, acceptées, vendeurs | API de l'app retenue |
+| Metaobjects `offer` et `payout` | Offres faites et acceptées, déposants, reversements dus | Admin API GraphQL (`read_metaobjects`) |
 
 Livrable proposé : un rapport quotidien automatique (e-mail ou Slack) avec les indicateurs ci-dessus et les variations, puis une boucle d'expériences (section 8).
 
@@ -58,7 +80,7 @@ Une marketplace vide ne vend rien : il faut d'abord du stock.
 
 1. **Estimateur gratuit de collection.** Page « Combien vaut ta collection GI JOE ? » : photo -> identification et estimation par le moteur de prix existant -> « Mets-la en vente en 1 clic ». C'est l'aimant à vendeurs et à e-mails.
 2. **Vendeurs fondateurs.** 0 % de commission pendant 3 mois pour les 50 à 100 premiers vendeurs, badge « Fondateur ». Coût faible, stock immédiat.
-3. **Collections clés en main.** Démarcher les gros vendeurs eBay, Etsy et Leboncoin de GI JOE ; leur proposer d'importer leurs annonces (l'app Webkul annonce des connecteurs Etsy).
+3. **Collections clés en main.** Démarcher les gros vendeurs eBay, Etsy et Leboncoin de GI JOE ; leur proposer d'importer leurs annonces par le formulaire de dépôt ou un fichier CSV, et le dépôt physique pour les gros lots.
 4. **Boutiques de jouets vintage et brocanteurs.** Dépôt-vente : ils fournissent le stock, nous les photos et la diffusion.
 5. **Parrainage.** Un vendeur qui en amène un autre gagne une remise de commission.
 
@@ -102,7 +124,7 @@ Hasbro : licence peu probable à ce stade ; ne pas en dépendre.
 ## 8. Leviers produit qui font vendre
 
 - **Transparence du prix** sur chaque fiche : fourchette marché et comparables (déjà dans les metafields `custom.market_comps`).
-- **Confiance** : vendeurs vérifiés, notes, paiement retenu jusqu'à réception, politique claire contre les reproductions (pièces « repro » fréquentes en vintage).
+- **Confiance** : chaque fiche validée par nous, déposants vérifiés, notes, paiement retenu jusqu'à réception, politique claire contre les reproductions (pièces « repro » fréquentes en vintage).
 - **Offres** : suggestion d'un prix d'offre, contre-offre, expiration ; relance automatique des offres sans réponse.
 - **Collection en ligne** : chaque collectionneur voit sa collection et sa valeur qui évolue, même sans vendre : raison de revenir chaque mois.
 
@@ -111,15 +133,15 @@ Hasbro : licence peu probable à ce stade ; ne pas en dépendre.
 | Risque | Mesure |
 | --- | --- |
 | Marque : « G.I. JOE » appartient à Hasbro | Ne pas utiliser la marque dans le nom de la boutique, le domaine ou le logo ; usage descriptif seulement (« figurines GI JOE d'occasion ») |
-| Paiements et fiscalité des vendeurs | Choisir l'app et le prestataire de paiement avant le lancement ; KYC des vendeurs ; DAC7 dans l'UE |
+| Paiements et fiscalité du dépôt-vente | Accord du support Shopify ; avis d'un expert-comptable (TVA, déclarations) ; contrat de dépôt-vente ; identité et IBAN vérifiés avant tout reversement |
 | Contrefaçons et fraudes | Vérification des vendeurs, signalement, retenue des fonds |
-| Conditions Shopify | Vérifier que le modèle C2C retenu et l'app sont conformes |
+| Conditions Shopify | Faire confirmer le dépôt-vente par le support Shopify avant le lancement |
 
 ## 10. Feuille de route 90 jours
 
 | Semaines | Objectif | Indicateur |
 | --- | --- | --- |
-| 1-3 | Choisir et installer l'app multi-vendeurs + offres + paiements ; scope `read_reports` ; rapport quotidien | Rapport en place |
+| 1-3 | Formulaire de dépôt, offres par commandes provisoires, metaobjects `offer` / `payout`, reversements ; scope `read_reports` ; rapport quotidien | Première offre payée de bout en bout |
 | 2-4 | Estimateur gratuit en ligne + liste d'attente | Inscrits, estimations |
 | 3-6 | 50 vendeurs fondateurs, 1 000 fiches | Vendeurs, valeur exposée |
 | 5-8 | Lancement public, communautés, créateurs | Sessions, première vente, GMV |
@@ -137,7 +159,7 @@ Hasbro : licence peu probable à ce stade ; ne pas en dépendre.
 
 ## 12. Décisions à prendre par le propriétaire
 
-1. App multi-vendeurs, offres et paiements (budget mensuel).
+1. Dépôt-vente : variante logistique (expédition directe, dépôt physique ou les deux), durée des offres, délai de reversement.
 2. Nom et domaine de la boutique sans la marque Hasbro.
 3. Offre « vendeurs fondateurs » (durée, nombre).
 4. Budget publicitaire mensuel plafonné.
