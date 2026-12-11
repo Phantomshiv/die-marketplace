@@ -103,7 +103,42 @@ describe("isValidComparable", () => {
     expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "LOOSE" })).toBe(false);
     expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "BOITE" })).toBe(false);
     expect(valid({ ...SNAKE_EYES, packaging: "BOITE" }, { packaging: "BOITE" })).toBe(true);
-    expect(valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "SCELLE" })).toBe(true);
+    const sealed = { ...SNAKE_EYES, packaging: "SCELLE" } as const;
+    expect(valid(sealed, { packaging: "SCELLE" }, "GI Joe Snake Eyes v2 1985 MOC")).toBe(true);
+  });
+
+  it("exige que le titre affirme le scellage et ne dise pas l'emballage ouvert", () => {
+    const sealed = (title: string) =>
+      valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "SCELLE" }, title);
+    expect(sealed("GI Joe Snake Eyes 1985 sous blister")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 factory sealed")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 carded")).toBe(false);
+    expect(sealed("GI Joe Snake Eyes 1985 unpunched card AFA graded")).toBe(false);
+    expect(sealed("GI Joe Snake Eyes 1985 MOC opened blister")).toBe(false);
+    expect(sealed("GI Joe Snake Eyes 1985 MOC unopened")).toBe(true);
+  });
+
+  it("écarte copies, customs, emballages refaits, rééditions et fabricants sous licence", () => {
+    for (const word of ["repro", "reproduction", "custom", "resealed", "re-sealed", "recard", "25th Anniversary", "Classified", "Funskool", "Retro Collection"]) {
+      expect(valid(SNAKE_EYES, {}, `GI Joe Snake Eyes v2 1985 ${word}`)).toBe(false);
+    }
+  });
+
+  it("exige l'année ou le numéro de version dans le titre, sans autre année", () => {
+    const dusty = (title: string) =>
+      isValidComparable(DUSTY_MOC, { ...listing, title }, { ...SAME_FIGURE, packaging: "SCELLE" });
+    expect(dusty("GI Joe Dusty Tiger Force 1988 MOC")).toBe(true);
+    expect(dusty("GI Joe Dusty v2 Tiger Force MOC")).toBe(true);
+    expect(dusty("GI Joe Dusty Tiger Force MOC")).toBe(false);
+    expect(dusty("GI Joe Dusty v2 1991 MOC")).toBe(false);
+    expect(dusty("GI Joe Dusty v3 MOC")).toBe(false);
+    expect(
+      isValidComparable(
+        { ...DUSTY_MOC, year: null, version: null },
+        { ...listing, title: "GI Joe Dusty Tiger Force 1988 MOC" },
+        { ...SAME_FIGURE, packaging: "SCELLE" },
+      ),
+    ).toBe(false);
   });
 
   it("n'accepte un exemplaire cassé ou incomplet que pour une figurine elle-même abîmée ou incomplète", () => {
@@ -204,6 +239,31 @@ describe("computeEstimate", () => {
   });
 });
 
+describe("contrôle de plausibilité", () => {
+  const moc = (price: number) =>
+    comparable(price, { title: "GI Joe Dusty v2 Tiger Force 1988 MOC", url: `https://exemple.test/moc-${price}` });
+  const loose = (price: number) =>
+    comparable(price, { title: "GI Joe Dusty v2 Tiger Force 1988 loose", url: `https://exemple.test/loose-${price}` });
+
+  it("retire le prix d'une figurine scellée chiffrée sous la même figurine loose", async () => {
+    const estimate = await engineFor([
+      ...[12.9, 13.95, 14.95].map(moc),
+      ...[35, 40, 45].map(loose),
+    ]).estimate(DUSTY_MOC);
+    expect(estimate).toMatchObject({ confidence: "low", suggestedPrice: null, median: 13.95 });
+    expect(estimate.implausible).toContain("inférieure à celle de la même figurine loose (40 EUR, 3 annonces)");
+  });
+
+  it("garde le prix quand la figurine scellée vaut plus que la loose", async () => {
+    const estimate = await engineFor([
+      ...[600, 650, 700].map(moc),
+      ...[35, 40, 45].map(loose),
+    ]).estimate(DUSTY_MOC);
+    expect(estimate.confidence).toBe("ok");
+    expect(estimate.implausible).toBeUndefined();
+  });
+});
+
 describe("createPricingEngine", () => {
   it("privilégie les ventes réussies quand elles sont assez nombreuses", async () => {
     const estimate = await engineFor(sampleComparables()).estimate({
@@ -248,7 +308,7 @@ describe("createPricingEngine", () => {
     expect(estimate.references.map((c) => c.price)).toEqual([620]);
     expect(estimate.rejectedCount).toBe(6);
     // Les annonces qui ne nomment pas Dusty ne sont même pas soumises au tri.
-    expect(judge.calls[0]).toHaveLength(4);
+    expect(judge.calls[0]).toHaveLength(3);
     // Faute de comparables, une requête plus large est tentée avant de renoncer.
     expect(source.queries).toEqual(["GI Joe Dusty v2 Tiger Force 1988 MOC", "GI Joe Dusty 1988"]);
   });

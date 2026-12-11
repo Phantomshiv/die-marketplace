@@ -58,7 +58,7 @@ export function buildValidationEmail(
     `${estimate.sampleSize} comparable(s) valide(s) : même figurine, même version, même conditionnement` +
     `${estimate.rejectedCount > 0 ? ` ; ${estimate.rejectedCount} annonce(s) écartée(s)` : ""}`;
   const lowConfidence =
-    "Faible confiance : trop peu d'annonces de la même figurine dans le même conditionnement. " +
+    `Faible confiance : ${estimate.implausible ?? "trop peu d'annonces de la même figurine dans le même conditionnement."} ` +
     "Aucun prix n'est proposé : saisissez-le dans l'admin Shopify avant de publier.";
   const inline =
     mainImage && mainImage.data.byteLength <= MAX_INLINE_IMAGE_BYTES;

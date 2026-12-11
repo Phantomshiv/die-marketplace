@@ -35,6 +35,74 @@ export function namesCharacter(character: string, title: string): boolean {
   return wanted.every((word) => words.includes(word)) || words.includes(wanted.join(""));
 }
 
+function words(list: string): Set<string> {
+  return new Set(list.split(" "));
+}
+
+/** Copies, customs, emballages refaits, rééditions modernes et fabricants sous licence : jamais la figurine Hasbro d'origine. */
+const NOT_ORIGINAL = words(
+  "repro reproduction replica replique copie fake bootleg custom customs customise customized kitbash " +
+    "resealed reseal recard recarded recarde 25th 30th 50th anniversary classified sigma valor resolute " +
+    "funskool plastirama estrela auriken rubiplas funko super7 reaction",
+);
+const NOT_ORIGINAL_PHRASES = ["re sealed", "re seal", "re card", "retro collection", "pursuit of cobra", "rise of cobra"];
+/** Un emballage annoncé ouvert n'est plus scellé, même si le titre dit MOC. */
+const OPENED = words("opened ouvert ouverte unsealed descelle");
+const SEALED = words("moc mosc misb sealed scelle scellee unopened");
+const SEALED_PHRASES = ["sous blister", "mint on card", "mint on sealed card"];
+
+/** Garde-fou sans LLM : le titre n'annonce ni copie, ni custom, ni emballage refait, ni autre gamme. */
+export function isOriginal(title: string): boolean {
+  const found = tokens(title);
+  const flat = found.join(" ");
+  return (
+    !found.some((word) => NOT_ORIGINAL.has(word)) &&
+    !NOT_ORIGINAL_PHRASES.some((phrase) => flat.includes(phrase))
+  );
+}
+
+/**
+ * Garde-fou sans LLM : le titre confirme l'édition par l'année ou le numéro de version, et ne cite
+ * aucune autre année. La sous-équipe seule ne suffit pas ; sans année ni version connues, rien ne passe.
+ */
+export function confirmsEdition(target: PricingTarget, title: string): boolean {
+  const found = tokens(title);
+  const years = found.filter((word) => /^(19[6-9]\d|20[0-4]\d)$/.test(word));
+  if (target.year !== null && years.some((year) => year !== String(target.year))) return false;
+  return (
+    (target.year !== null && years.includes(String(target.year))) ||
+    (target.version !== null && found.includes(`v${target.version}`))
+  );
+}
+
+/** Garde-fou sans LLM : le titre affirme le scellage (MOC, MOSC, sealed…) et ne dit pas l'emballage ouvert. */
+export function provesSealed(title: string): boolean {
+  const found = tokens(title);
+  const flat = found.join(" ");
+  return (
+    !found.some((word) => OPENED.has(word)) &&
+    (found.some((word) => SEALED.has(word)) || SEALED_PHRASES.some((phrase) => flat.includes(phrase)))
+  );
+}
+
+/** Une seule figurine d'origine, du même personnage et de la même édition, quel que soit le conditionnement. */
+export function isSameFigure(target: PricingTarget, comparable: Comparable, judgement: Judgement): boolean {
+  return (
+    namesCharacter(target.character, comparable.title) &&
+    isOriginal(comparable.title) &&
+    confirmsEdition(target, comparable.title) &&
+    judgement.type === "FIGURINE" &&
+    judgement.samePersonnage &&
+    judgement.sameVersion
+  );
+}
+
+/** Conditionnement réellement établi par le titre : un scellé non affirmé ne compte pour rien. */
+export function provenPackaging(comparable: Comparable, judgement: Judgement): Packaging | null {
+  if (judgement.packaging !== "SCELLE") return judgement.packaging;
+  return provesSealed(comparable.title) ? "SCELLE" : null;
+}
+
 /** Même figurine, même version, même conditionnement ; ni pièce, ni véhicule, ni lot, ni exemplaire abîmé. */
 export function isValidComparable(
   target: PricingTarget,
@@ -42,11 +110,8 @@ export function isValidComparable(
   judgement: Judgement,
 ): boolean {
   return (
-    namesCharacter(target.character, comparable.title) &&
-    judgement.type === "FIGURINE" &&
-    judgement.samePersonnage &&
-    judgement.sameVersion &&
-    judgement.packaging === target.packaging &&
+    isSameFigure(target, comparable, judgement) &&
+    provenPackaging(comparable, judgement) === target.packaging &&
     // Une figurine complète en bon état ne se compare pas à un exemplaire cassé ou incomplet.
     (!judgement.damaged || target.condition === "POOR" || (!target.complete && target.packaging === "LOOSE"))
   );

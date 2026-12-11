@@ -100,6 +100,8 @@ export interface PriceEstimate {
   /** Décote appliquée quand l'échantillon contient des prix demandés (0 s'il n'a que des ventes). */
   askingPriceDiscount: number;
   suggestedPrice: number | null;
+  /** Renseigné quand le prix est retiré pour incohérence : la raison, à montrer au valideur. */
+  implausible?: string;
   /** Nombre de comparables valides retenus. */
   sampleSize: number;
   /** Annonces écartées : autre personnage, autre version, autre conditionnement, pièce, véhicule, lot. */
