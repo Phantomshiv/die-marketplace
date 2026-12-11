@@ -117,6 +117,8 @@ describe("isValidComparable", () => {
     expect(sealed("GI Joe Snake Eyes 1985 unpunched card AFA graded")).toBe(false);
     expect(sealed("GI Joe Snake Eyes 1985 MOC opened blister")).toBe(false);
     expect(sealed("GI Joe Snake Eyes 1985 MOC unopened")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 MOC never opened")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 carte jamais ouverte")).toBe(true);
   });
 
   it("écarte copies, customs, emballages refaits, rééditions et fabricants sous licence", () => {

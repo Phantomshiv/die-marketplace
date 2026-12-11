@@ -77,8 +77,11 @@ export function confirmsEdition(target: PricingTarget, title: string): boolean {
 
 /** Garde-fou sans LLM : le titre affirme le scellage (MOC, MOSC, sealed…) et ne dit pas l'emballage ouvert. */
 export function provesSealed(title: string): boolean {
-  const found = tokens(title);
-  const flat = found.join(" ");
+  // « never opened », « jamais ouvert » affirment le scellage au lieu de le démentir.
+  const flat = tokens(title)
+    .join(" ")
+    .replace(/\b(never|not|non|jamais|pas) (been )?(opened|ouverte?)\b/g, "unopened");
+  const found = flat.split(" ");
   return (
     !found.some((word) => OPENED.has(word)) &&
     (found.some((word) => SEALED.has(word)) || SEALED_PHRASES.some((phrase) => ` ${flat} `.includes(` ${phrase} `)))
