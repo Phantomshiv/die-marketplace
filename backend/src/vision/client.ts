@@ -142,6 +142,13 @@ export class GeminiVisionClient extends LlmVisionClient {
   protected async complete(images: ProductImage[]): Promise<string> {
     const { apiKey, model, fetchImpl, endpoint = "ai-studio" } = this.options;
     const name = encodeURIComponent(model ?? GeminiVisionClient.DEFAULT_MODEL);
+    // Gemini n'accepte pas les GIF : l'analyse se fait sur les autres photos du dépôt.
+    const supported = images.filter((image) => image.mimeType !== "image/gif");
+    if (supported.length === 0) {
+      throw new Error(
+        "Gemini n'analyse pas les GIF : déposez une photo JPEG, PNG ou WebP.",
+      );
+    }
     const body = await requestJson<{
       candidates?: { content?: { parts?: { text?: string }[] } }[];
     }>(
@@ -158,7 +165,7 @@ export class GeminiVisionClient extends LlmVisionClient {
             {
               role: "user",
               parts: [
-                ...images.map((image) => ({
+                ...supported.map((image) => ({
                   inlineData: {
                     mimeType: image.mimeType,
                     data: image.data.toString("base64"),

@@ -103,4 +103,29 @@ describe("GeminiVisionClient", () => {
       data: image.data.toString("base64"),
     });
   });
+
+  it("écarte les GIF, que Gemini n'accepte pas", async () => {
+    const gif = { filename: "anim.gif", mimeType: "image/gif", data: Buffer.from("gif") };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(SAMPLE_ANALYSIS) }] } }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const client = new GeminiVisionClient({ apiKey: "cle-de-test", fetchImpl });
+
+    await client.analyze([gif, image]);
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as {
+      contents: { parts: { inlineData?: { mimeType: string } }[] }[];
+    };
+    expect(body.contents[0]?.parts.map((part) => part.inlineData?.mimeType)).toEqual([
+      "image/png",
+      undefined,
+    ]);
+
+    await expect(client.analyze([gif])).rejects.toThrow("GIF");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 });
