@@ -1,0 +1,19 @@
+# Décisions par défaut
+
+Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut être changé ; la colonne « Pour changer » indique comment.
+
+| Sujet | Décision | Pour changer |
+| --- | --- | --- |
+| Dossier Drive fourni | C'est l'Inbox : les photos y sont déposées directement | `DRIVE_INBOX_FOLDER_ID` |
+| Dossiers Traités et Erreurs | Sous-dossiers `Marketplace_Traites` et `Marketplace_Erreurs` de l'Inbox, créés automatiquement | `DRIVE_PROCESSED_FOLDER_ID`, `DRIVE_ERRORS_FOLDER_ID` |
+| Expéditeur des e-mails | `nizar.chaouch@gmail.com` | `GMAIL_SENDER` |
+| Administrateur qui valide | `nizar.chaouch@gmail.com` | `ADMIN_EMAIL` |
+| Validation entre phases | Une PR par phase, fusionnée dès que la CI et la Devin Review sont propres | Sur demande |
+| Metafields | Namespace `custom.*` et 5 états `MINT`, `NEAR_MINT`, `GOOD`, `FAIR`, `POOR`, comme dans le cahier des charges ; champs ajoutés pour la fiche produit (défauts, année, boîte, notice, complet, édition spéciale) | `backend/src/shopify/draftCreator.ts` |
+| Sources de prix | SerpApi (ventes eBay réussies, annonces Etsy / Leboncoin) et API Browse eBay, comme dans le cahier des charges | Ajouter une `PriceSource` dans `backend/src/pricing/sources.ts` |
+| Coefficients d'état | `MINT` +20 %, `NEAR_MINT` +10 %, `GOOD` 0 %, `FAIR` -30 %, `POOR` -60 % | `CONDITION_COEFFICIENTS` dans `backend/src/pricing/engine.ts` |
+| Moins de 3 comparables | Pas de brouillon : l'élément part en Erreurs avec un log | `MIN_COMPARABLES` |
+| Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |
+| Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (SKU déterministe) | - |
+| Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |
+| Modèle LLM par défaut | `gpt-4o` (OpenAI) ou `claude-sonnet-4-5` (Anthropic) | `LLM_MODEL` |

@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from "vitest";
+import { resolveFolders } from "../src/drive/watcher.js";
+import { runOnce, type PipelineDeps } from "../src/pipeline/pipeline.js";
+import { createPricingEngine } from "../src/pricing/engine.js";
+import { FakeDraftCreator, FakePriceSource, FakeVision } from "../src/testing/fakes.js";
+import { MemoryDrive } from "../src/testing/memoryDrive.js";
+
+const png = Buffer.from("png");
+
+async function setup(overrides: Partial<PipelineDeps> = {}) {
+  const drive = new MemoryDrive();
+  const inbox = drive.addRootFolder("Inbox");
+  const folders = await resolveFolders(drive, { inboxId: inbox.id });
+  const drafts = new FakeDraftCreator();
+  const vision = new FakeVision();
+  const deps: PipelineDeps = {
+    drive,
+    folders,
+    vision,
+    pricing: createPricingEngine({ sources: [new FakePriceSource()], currency: "EUR" }),
+    drafts,
+    ...overrides,
+  };
+  return { drive, inbox, folders, drafts, vision, deps };
+}
+
+describe("pipeline", () => {
+  it("transforme un dossier de photos en brouillon Shopify et l'archive dans Traités", async () => {
+    const onDraftCreated = vi.fn(async () => undefined);
+    const { drive, inbox, folders, drafts, vision, deps } = await setup({ onDraftCreated });
+    const item = await drive.createFolder("item_001", inbox.id);
+    drive.addFile("face.jpg", "image/jpeg", item.id, png);
+    drive.addFile("dos.jpg", "image/jpeg", item.id, png);
+
+    const [outcome] = await runOnce(deps);
+
+    expect(outcome?.status).toBe("processed");
+    expect(vision.calls[0]).toHaveLength(2);
+    expect(drafts.drafts).toHaveLength(1);
+    const draft = drafts.drafts[0];
+    expect(draft?.listing.sku).toMatch(/^JV-1996-PKMNVRSNRG-NM-[0-9A-Z]{4}$/);
+    expect(draft?.listing.descriptionHtml).toContain("Transparence sur l'état");
+    expect(draft?.listing.descriptionHtml).toContain("Légère usure de l&#39;étiquette");
+    expect(draft?.estimate.suggestedPrice).toBe(74);
+    expect(draft?.images).toHaveLength(2);
+    expect(drive.parentOf(item.id)).toBe(folders.processed);
+    expect(onDraftCreated).toHaveBeenCalledTimes(1);
+    expect(await runOnce(deps)).toEqual([]);
+  });
+
+  it("traite une image seule à la racine", async () => {
+    const { drive, inbox, folders, drafts, deps } = await setup();
+    const file = drive.addFile("gameboy.png", "image/png", inbox.id, png);
+
+    await runOnce(deps);
+
+    expect(drafts.drafts).toHaveLength(1);
+    expect(drive.parentOf(file.id)).toBe(folders.processed);
+  });
+
+  it("déplace un dossier en échec dans Erreurs avec un log .txt", async () => {
+    const vision = new FakeVision(new Error("quota LLM dépassé"));
+    const { drive, inbox, folders, drafts, deps } = await setup({ vision });
+    const item = await drive.createFolder("item_002", inbox.id);
+    drive.addFile("face.jpg", "image/jpeg", item.id, png);
+
+    const [outcome] = await runOnce(deps);
+
+    expect(outcome?.status).toBe("failed");
+    expect(drafts.drafts).toHaveLength(0);
+    expect(drive.parentOf(item.id)).toBe(folders.errors);
+    const log = (await drive.listChildren(item.id)).find((f) => f.name === "erreur.txt");
+    expect(log && drive.readText(log.id)).toMatch(/Étape : vision[\s\S]*quota LLM dépassé/);
+  });
+
+  it("dépose le log à côté d'une image seule en échec et continue avec les suivantes", async () => {
+    const { drive, inbox, folders, drafts, deps } = await setup();
+    const bad = drive.addFile("photo.heic", "image/heic", inbox.id, png);
+    drive.addFile("ok.png", "image/png", inbox.id, png);
+
+    const outcomes = await runOnce(deps);
+
+    expect(outcomes.map((o) => o.status)).toEqual(["failed", "processed"]);
+    expect(drive.parentOf(bad.id)).toBe(folders.errors);
+    const names = (await drive.listChildren(folders.errors)).map((f) => f.name);
+    expect(names).toContain("photo.heic.erreur.txt");
+    expect(drafts.drafts).toHaveLength(1);
+  });
+
+  it("ne duplique pas le brouillon ni la notification quand le même dépôt est retraité", async () => {
+    const onDraftCreated = vi.fn(async () => undefined);
+    const { drive, inbox, folders, drafts, deps } = await setup({ onDraftCreated });
+    const file = drive.addFile("gameboy.png", "image/png", inbox.id, png);
+
+    await runOnce(deps);
+    await drive.move(file.id, folders.processed, folders.inbox);
+    await runOnce(deps);
+
+    expect(drafts.drafts).toHaveLength(1);
+    expect(onDraftCreated).toHaveBeenCalledTimes(1);
+  });
+});

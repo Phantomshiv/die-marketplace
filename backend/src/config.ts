@@ -23,14 +23,20 @@ const configSchema = z.object({
     .trim()
     .regex(/^\d{4}-\d{2}$/)
     .default("2026-10"),
+  SHOPIFY_LOCATION_ID: optionalString,
 
   GOOGLE_CLIENT_ID: z.string().trim().min(1),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
   GOOGLE_REFRESH_TOKEN: z.string().trim().min(1),
   DRIVE_INBOX_FOLDER_ID: z.string().trim().min(1),
-  DRIVE_PROCESSED_FOLDER_ID: z.string().trim().min(1),
-  DRIVE_ERRORS_FOLDER_ID: z.string().trim().min(1),
+  DRIVE_PROCESSED_FOLDER_ID: optionalString,
+  DRIVE_ERRORS_FOLDER_ID: optionalString,
   DRIVE_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(120),
+  DRIVE_SETTLE_SECONDS: z.coerce.number().int().min(0).default(60),
+  DRIVE_WATCHER_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 
   GMAIL_SENDER: z.email(),
   ADMIN_EMAIL: z.email(),

@@ -1,11 +1,29 @@
 import "dotenv/config";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
+import { runOnce, startPolling } from "./pipeline/pipeline.js";
+import { createPipelineDeps } from "./services.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const app = buildApp({ logLevel: config.LOG_LEVEL });
   await app.listen({ port: config.PORT, host: "0.0.0.0" });
+
+  if (!config.DRIVE_WATCHER_ENABLED) return;
+  const logger = {
+    info: (message: string) => app.log.info(message),
+    error: (message: string) => app.log.error(message),
+  };
+  const deps = await createPipelineDeps(config, logger);
+  const poller = startPolling(
+    () => runOnce(deps, { settleMs: config.DRIVE_SETTLE_SECONDS * 1000 }),
+    config.DRIVE_POLL_INTERVAL_SECONDS * 1000,
+    (error) => logger.error(`Scrutation de l'Inbox en échec : ${error.message}`),
+  );
+  app.addHook("onClose", async () => poller.stop());
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => void app.close());
+  }
 }
 
 main().catch((error: unknown) => {

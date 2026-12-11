@@ -7,8 +7,8 @@ Toutes les variables sont listées dans [`.env.example`](../.env.example). Le ba
 | Service | Variables | Où l'obtenir |
 | --- | --- | --- |
 | Shopify | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` | Dev Dashboard Shopify > app > Settings. L'app doit être installée sur la boutique. |
-| Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Google Cloud Console > APIs & Services > Credentials (client OAuth « Web »), APIs Drive et Gmail activées |
-| Google Drive | `DRIVE_INBOX_FOLDER_ID`, `DRIVE_PROCESSED_FOLDER_ID`, `DRIVE_ERRORS_FOLDER_ID` | Partie après `/folders/` dans l'URL de chaque dossier |
+| Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Google Cloud Console > APIs & Services > Credentials (client OAuth « Ordinateur de bureau »), APIs Drive et Gmail activées. Refresh token : voir ci-dessous. |
+| Google Drive | `DRIVE_INBOX_FOLDER_ID` | Partie après `/folders/` dans l'URL du dossier où les photos sont déposées. `DRIVE_PROCESSED_FOLDER_ID` et `DRIVE_ERRORS_FOLDER_ID` sont optionnels : par défaut, les sous-dossiers `Marketplace_Traites` et `Marketplace_Erreurs` sont créés dans l'Inbox. |
 | Gmail | `GMAIL_SENDER`, `ADMIN_EMAIL` | Adresse d'envoi (celle du compte OAuth) et adresse qui valide les fiches |
 | LLM Vision | `LLM_PROVIDER` + `OPENAI_API_KEY` ou `ANTHROPIC_API_KEY` | platform.openai.com ou console.anthropic.com |
 | eBay | `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | developer.ebay.com > Application Keys (Production) |
@@ -19,12 +19,23 @@ Au moins une source de prix est requise (eBay ou SerpApi). Les ventes terminées
 
 ## Scopes requis
 
-**Shopify (Admin API)** : `write_products`, `read_products`, `write_files`, `read_files`, `write_themes`, `read_themes`.
+**Shopify (Admin API)** : `write_products`, `read_products`, `write_files`, `read_files`, `write_themes`, `read_themes`, `write_inventory`, `read_inventory`, `read_locations` (les trois derniers servent à mettre le stock de chaque pièce unique à 1).
 
 **Google OAuth** :
 
 - `https://www.googleapis.com/auth/drive` (lecture et déplacement des fichiers)
 - `https://www.googleapis.com/auth/gmail.send`
+
+## Obtenir le refresh token Google
+
+1. Dans Google Cloud Console > Audience, ajouter le compte Gmail comme utilisateur test, ou publier l'application (en mode Test, le refresh token expire au bout de 7 jours).
+2. Renseigner `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `backend/.env`.
+3. `npm run google:auth` affiche un lien d'autorisation : l'ouvrir et accepter les deux accès.
+4. Le navigateur arrive sur `http://localhost/?code=...` (page en erreur, c'est normal). Copier cette URL et lancer `npm run google:auth -- "<URL>"` : la commande affiche la ligne `GOOGLE_REFRESH_TOKEN=...` à reporter dans `.env`.
+
+## Tester sans toucher à la production
+
+`npm run test:pipeline` exécute le pipeline complet sur des services simulés en mémoire (Drive, Vision, prix, Shopify) : aucun appel réseau, aucune clé. Sans argument, il traite un dossier d'exemple ; `npm run test:pipeline -- chemin/vers/photo.jpg` (ou un dossier de photos) simule le dépôt de vos propres fichiers.
 
 ## Règles
 
