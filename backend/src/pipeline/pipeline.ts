@@ -78,7 +78,13 @@ export async function analyzeItem(
     sourceId: item.id,
   });
   const listing = buildListing(analysis, estimate, sku);
-  const product = await deps.drafts.createDraft({ listing, analysis, estimate, images });
+  const product = await deps.drafts.createDraft({
+    sourceId: item.id,
+    listing,
+    analysis,
+    estimate,
+    images,
+  });
 
   const result = { itemId: item.id, itemName: item.name, analysis, estimate, listing, product };
   if (product.created && deps.onDraftCreated) {

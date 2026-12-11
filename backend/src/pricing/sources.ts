@@ -10,14 +10,23 @@ function isValidComparable(c: Comparable): boolean {
   return Number.isFinite(c.price) && c.price > 0 && /^https?:\/\//.test(c.url) && c.title !== "";
 }
 
-const EBAY_DOMAINS: Record<string, string> = {
-  EBAY_FR: "ebay.fr",
-  EBAY_DE: "ebay.de",
-  EBAY_GB: "ebay.co.uk",
-  EBAY_IT: "ebay.it",
-  EBAY_ES: "ebay.es",
-  EBAY_US: "ebay.com",
+const EBAY_SITES: Record<string, { domain: string; currency: string }> = {
+  EBAY_FR: { domain: "ebay.fr", currency: "EUR" },
+  EBAY_DE: { domain: "ebay.de", currency: "EUR" },
+  EBAY_IT: { domain: "ebay.it", currency: "EUR" },
+  EBAY_ES: { domain: "ebay.es", currency: "EUR" },
+  EBAY_GB: { domain: "ebay.co.uk", currency: "GBP" },
+  EBAY_US: { domain: "ebay.com", currency: "USD" },
 };
+
+/** Les prix ne sont pas convertis : une source dans une autre devise fausserait l'estimation. */
+function assertCurrency(source: string, sourceCurrency: string, currency: string): void {
+  if (sourceCurrency !== currency) {
+    throw new Error(
+      `${source} renvoie des prix en ${sourceCurrency}, incompatibles avec PRICING_CURRENCY=${currency}.`,
+    );
+  }
+}
 
 export interface SerpApiOptions {
   apiKey: string;
@@ -39,12 +48,14 @@ export class SerpApiEbaySoldSource implements PriceSource {
 
   async search(query: string): Promise<Comparable[]> {
     const { apiKey, marketplaceId, currency, fetchImpl } = this.options;
+    const site = EBAY_SITES[marketplaceId];
+    if (!site) throw new Error(`EBAY_MARKETPLACE_ID non pris en charge : ${marketplaceId}.`);
+    assertCurrency(this.name, site.currency, currency);
     const params = new URLSearchParams({
       engine: "ebay",
-      ebay_domain: EBAY_DOMAINS[marketplaceId] ?? "ebay.fr",
+      ebay_domain: site.domain,
       _nkw: query,
-      LH_Sold: "1",
-      LH_Complete: "1",
+      show_only: "Sold",
       api_key: apiKey,
     });
     const body = await requestJson<{
@@ -77,6 +88,8 @@ export class SerpApiShoppingSource implements PriceSource {
 
   async search(query: string): Promise<Comparable[]> {
     const { apiKey, currency, fetchImpl } = this.options;
+    // La recherche est faite sur Google Shopping France (`gl=fr`), donc en euros.
+    assertCurrency(this.name, "EUR", currency);
     const params = new URLSearchParams({
       engine: "google_shopping",
       q: `${query} occasion`,

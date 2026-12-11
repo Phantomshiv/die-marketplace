@@ -82,7 +82,11 @@ flowchart LR
 
 ## Idempotence et reprise
 
-Le SKU est dérivé de l'identifiant Drive du dépôt : retraiter le même dépôt donne le même SKU. Avant de créer un brouillon, le backend cherche ce SKU dans Shopify et réutilise le produit existant. Un arrêt entre la création du brouillon et l'archivage Drive ne crée donc pas de doublon.
+Chaque brouillon porte un tag `drive-<identifiant Drive du dépôt>`. Avant de créer un brouillon, le backend cherche ce tag dans Shopify et réutilise le produit existant, même si une nouvelle analyse a changé l'état ou l'année (donc le SKU). Un arrêt entre la création du brouillon et l'archivage Drive, ou un dépôt remis dans l'Inbox, ne crée donc pas de doublon.
+
+La création du produit n'est jamais rejouée après un timeout ou une erreur serveur de Shopify (elle a pu aboutir) : l'élément part en Erreurs et le redéposer retrouve le brouillon par son tag.
+
+Les prix ne sont pas convertis : une source de prix ou une boutique dans une autre devise que `PRICING_CURRENCY` est refusée avec un message explicite.
 
 Chaque produit est une pièce unique : stock suivi, quantité 1, survente interdite.
 

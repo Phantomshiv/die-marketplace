@@ -83,7 +83,7 @@ export class FakeDraftCreator implements DraftCreator {
 
   async createDraft(input: DraftInput): Promise<DraftProduct> {
     if (this.failure) throw this.failure;
-    const existing = this.drafts.find((draft) => draft.listing.sku === input.listing.sku);
+    const existing = this.drafts.find((draft) => draft.sourceId === input.sourceId);
     if (existing) return { ...existing.product, created: false };
     const number = this.drafts.length + 1;
     const product: DraftProduct = {

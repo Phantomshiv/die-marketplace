@@ -36,10 +36,20 @@ interface GraphqlResponse<T> {
   errors?: { message: string; extensions?: { code?: string } }[];
 }
 
+export interface QueryOptions {
+  /**
+   * `false` : l'opération n'est relancée que si Shopify l'a refusée (429, THROTTLED). Après un
+   * timeout ou un 5xx, elle a pu être exécutée et la rejouer créerait un doublon.
+   */
+  idempotent?: boolean;
+}
+
 export interface ShopifyGraphql {
   readonly storeDomain: string;
-  query<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
+  query<T>(query: string, variables?: Record<string, unknown>, options?: QueryOptions): Promise<T>;
 }
+
+const isThrottled = (error: unknown): boolean => error instanceof HttpError && error.status === 429;
 
 /** Client Admin GraphQL : jeton obtenu par client credentials grant (24 h), renouvelé avant expiration. */
 export class ShopifyClient implements ShopifyGraphql {
@@ -81,8 +91,13 @@ export class ShopifyClient implements ShopifyGraphql {
     return body.access_token;
   }
 
-  async query<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  async query<T>(
+    query: string,
+    variables: Record<string, unknown> = {},
+    { idempotent = true }: QueryOptions = {},
+  ): Promise<T> {
     const { storeDomain, apiVersion } = this.options;
+    const retry = { ...this.requestOptions, ...(idempotent ? {} : { shouldRetry: isThrottled }) };
     // Le coût GraphQL dépassé arrive en HTTP 200 avec le code THROTTLED : on le convertit en 429.
     return withRetry(async () => {
       let body: GraphqlResponse<T>;
@@ -111,6 +126,6 @@ export class ShopifyClient implements ShopifyGraphql {
       }
       if (!body.data) throw new ShopifyGraphqlError(["réponse sans données"]);
       return body.data;
-    }, this.requestOptions);
+    }, retry);
   }
 }

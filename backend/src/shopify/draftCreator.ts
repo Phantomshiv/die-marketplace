@@ -9,6 +9,8 @@ import { request, type FetchLike } from "../http/retry.js";
 import { assertNoUserErrors, type ShopifyGraphql, type UserError } from "./client.js";
 
 export interface DraftInput {
+  /** Identifiant Drive du dépôt : sert à retrouver le brouillon lors d'un retraitement. */
+  sourceId: string;
   listing: ListingContent;
   analysis: VisionAnalysis;
   estimate: PriceEstimate;
@@ -69,19 +71,25 @@ export function buildMetafields(
   ];
 }
 
-const FIND_BY_SKU = /* GraphQL */ `
-  query FindBySku($query: String!) {
-    productVariants(first: 1, query: $query) {
+const FIND_BY_SOURCE = /* GraphQL */ `
+  query FindBySource($query: String!) {
+    shop {
+      currencyCode
+    }
+    products(first: 5, query: $query) {
       nodes {
-        sku
-        product {
-          id
-          handle
-        }
+        id
+        handle
+        tags
       }
     }
   }
 `;
+
+/** Tag posé sur le produit pour le relier à son dépôt Drive. */
+export function sourceTag(sourceId: string): string {
+  return `drive-${sourceId}`;
+}
 
 const FIRST_LOCATION = /* GraphQL */ `
   query FirstLocation {
@@ -163,12 +171,22 @@ export class ShopifyDraftCreator implements DraftCreator {
     };
   }
 
-  /** Le SKU étant déterministe, un brouillon déjà créé pour ce dépôt est retrouvé au lieu d'être dupliqué. */
-  private async findBySku(sku: string): Promise<{ id: string; handle: string } | undefined> {
+  /**
+   * Un brouillon déjà créé pour ce dépôt est retrouvé par son tag au lieu d'être dupliqué. Le SKU
+   * ne convient pas : une nouvelle analyse peut changer l'état ou l'année, donc le SKU.
+   */
+  private async findBySource(
+    sourceId: string,
+  ): Promise<{ currency: string; existing: { id: string; handle: string } | undefined }> {
+    const tag = sourceTag(sourceId);
     const data = await this.shopify.query<{
-      productVariants: { nodes: { sku: string | null; product: { id: string; handle: string } }[] };
-    }>(FIND_BY_SKU, { query: `sku:"${sku}"` });
-    return data.productVariants.nodes.find((variant) => variant.sku === sku)?.product;
+      shop: { currencyCode: string };
+      products: { nodes: { id: string; handle: string; tags: string[] }[] };
+    }>(FIND_BY_SOURCE, { query: `tag:"${tag}"` });
+    return {
+      currency: data.shop.currencyCode,
+      existing: data.products.nodes.find((product) => product.tags.includes(tag)),
+    };
   }
 
   private async resolveLocationId(): Promise<string> {
@@ -230,9 +248,15 @@ export class ShopifyDraftCreator implements DraftCreator {
   }
 
   async createDraft(input: DraftInput): Promise<DraftProduct> {
-    const { listing, analysis, estimate, images } = input;
-    const existing = await this.findBySku(listing.sku);
+    const { sourceId, listing, analysis, estimate, images } = input;
+    const { currency, existing } = await this.findBySource(sourceId);
     if (existing) return this.toDraft(existing, false);
+    // Shopify lit le prix dans la devise de la boutique, sans conversion.
+    if (currency !== estimate.currency) {
+      throw new Error(
+        `La boutique Shopify est en ${currency} mais les prix sont estimés en ${estimate.currency} (PRICING_CURRENCY).`,
+      );
+    }
 
     const [locationId, sources] = await Promise.all([
       this.resolveLocationId(),
@@ -241,34 +265,38 @@ export class ShopifyDraftCreator implements DraftCreator {
 
     const data = await this.shopify.query<{
       productSet: { product: { id: string; handle: string } | null; userErrors: UserError[] };
-    }>(PRODUCT_SET, {
-      input: {
-        title: listing.title,
-        descriptionHtml: listing.descriptionHtml,
-        status: "DRAFT",
-        vendor: listing.vendor,
-        productType: listing.productType,
-        tags: listing.tags,
-        metafields: buildMetafields(analysis, estimate),
-        files: sources.map((originalSource, index) => ({
-          originalSource,
-          contentType: "IMAGE",
-          alt: index === 0 ? listing.title : `${listing.title} (photo ${index + 1})`,
-        })),
-        productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
-        variants: [
-          {
-            optionValues: [{ optionName: "Title", name: "Default Title" }],
-            price: estimate.suggestedPrice.toFixed(2),
-            sku: listing.sku,
-            // Pièce unique : stock suivi, une seule unité, pas de survente.
-            inventoryPolicy: "DENY",
-            inventoryItem: { tracked: true },
-            inventoryQuantities: [{ locationId, name: "available", quantity: 1 }],
-          },
-        ],
+    }>(
+      PRODUCT_SET,
+      {
+        input: {
+          title: listing.title,
+          descriptionHtml: listing.descriptionHtml,
+          status: "DRAFT",
+          vendor: listing.vendor,
+          productType: listing.productType,
+          tags: [...listing.tags, sourceTag(sourceId)],
+          metafields: buildMetafields(analysis, estimate),
+          files: sources.map((originalSource, index) => ({
+            originalSource,
+            contentType: "IMAGE",
+            alt: index === 0 ? listing.title : `${listing.title} (photo ${index + 1})`,
+          })),
+          productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
+          variants: [
+            {
+              optionValues: [{ optionName: "Title", name: "Default Title" }],
+              price: estimate.suggestedPrice.toFixed(2),
+              sku: listing.sku,
+              // Pièce unique : stock suivi, une seule unité, pas de survente.
+              inventoryPolicy: "DENY",
+              inventoryItem: { tracked: true },
+              inventoryQuantities: [{ locationId, name: "available", quantity: 1 }],
+            },
+          ],
+        },
       },
-    });
+      { idempotent: false },
+    );
     assertNoUserErrors("productSet", data.productSet.userErrors);
     if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
     return this.toDraft(data.productSet.product, true);

@@ -15,7 +15,7 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
   const operations: { name: string; variables: Record<string, unknown> }[] = [];
   const uploads: string[] = [];
   const responses: Record<string, unknown> = {
-    FindBySku: { productVariants: { nodes: [] } },
+    FindBySource: { shop: { currencyCode: "EUR" }, products: { nodes: [] } },
     FirstLocation: { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } },
     StagedUploads: {
       stagedUploadsCreate: {
@@ -113,7 +113,13 @@ describe("ShopifyClient", () => {
 });
 
 describe("ShopifyDraftCreator", () => {
-  const input = { listing, analysis: SAMPLE_ANALYSIS, estimate, images: [image] };
+  const input = {
+    sourceId: "drive123",
+    listing,
+    analysis: SAMPLE_ANALYSIS,
+    estimate,
+    images: [image],
+  };
 
   it("téléverse les images puis crée un produit DRAFT avec prix, SKU, stock et metafields", async () => {
     const { client, operations, uploads, fetchImpl } = fakeShopify();
@@ -130,6 +136,7 @@ describe("ShopifyDraftCreator", () => {
     expect(product).toMatchObject({
       status: "DRAFT",
       title: listing.title,
+      tags: expect.arrayContaining(["drive-drive123"]),
       files: [{ originalSource: "https://upload.test/bucket/face.png", contentType: "IMAGE" }],
       variants: [
         {
@@ -145,18 +152,46 @@ describe("ShopifyDraftCreator", () => {
     });
   });
 
-  it("retrouve un brouillon existant par SKU au lieu de le dupliquer", async () => {
+  it("retrouve le brouillon du même dépôt Drive au lieu de le dupliquer", async () => {
     const { client, operations, fetchImpl } = fakeShopify({
-      FindBySku: {
-        productVariants: {
-          nodes: [{ sku: listing.sku, product: { id: "gid://shopify/Product/7", handle: "deja" } }],
+      FindBySource: {
+        shop: { currencyCode: "EUR" },
+        products: {
+          nodes: [{ id: "gid://shopify/Product/7", handle: "deja", tags: ["drive-drive123"] }],
         },
       },
     });
     const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
 
     expect(draft).toMatchObject({ id: "gid://shopify/Product/7", created: false });
-    expect(operations.map((o) => o.name)).toEqual(["FindBySku"]);
+    expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
+    expect(operations[0]?.variables).toEqual({ query: 'tag:"drive-drive123"' });
+  });
+
+  it("refuse de créer un brouillon si la boutique n'est pas dans la devise des prix", async () => {
+    const { client, operations, fetchImpl } = fakeShopify({
+      FindBySource: { shop: { currencyCode: "USD" }, products: { nodes: [] } },
+    });
+    await expect(new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input)).rejects.toThrow(
+      "La boutique Shopify est en USD",
+    );
+    expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
+  });
+
+  it("ne rejoue pas la création après une erreur serveur, pour ne pas créer de doublon", async () => {
+    const { client, fetchImpl, operations } = fakeShopify();
+    const original = fetchImpl.getMockImplementation() ?? fetch;
+    fetchImpl.mockImplementation(async (input, init) => {
+      if (String(init?.body).includes("mutation CreateDraft")) {
+        operations.push({ name: "CreateDraft", variables: {} });
+        return new Response("panne", { status: 502 });
+      }
+      return original(input, init);
+    });
+    await expect(new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input)).rejects.toThrow(
+      "502",
+    );
+    expect(operations.filter((o) => o.name === "CreateDraft")).toHaveLength(1);
   });
 
   it("échoue avec le message de Shopify quand productSet renvoie des userErrors", async () => {

@@ -14,6 +14,6 @@ Choix pris sans validation explicite pour ne pas bloquer le projet. Chacun peut 
 | Coefficients d'état | `MINT` +20 %, `NEAR_MINT` +10 %, `GOOD` 0 %, `FAIR` -30 %, `POOR` -60 % | `CONDITION_COEFFICIENTS` dans `backend/src/pricing/engine.ts` |
 | Moins de 3 comparables | Pas de brouillon : l'élément part en Erreurs avec un log | `MIN_COMPARABLES` |
 | Stock | Pièce unique : quantité 1, survente interdite | `backend/src/shopify/draftCreator.ts` |
-| Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (SKU déterministe) | - |
+| Base de données | Aucune : l'état vit dans Drive (emplacement du dépôt) et Shopify (tag `drive-<id>` sur le produit) | - |
 | Identifiant unique du SKU | 4 caractères dérivés de l'ID Drive (pas de compteur, qui exigerait une base) | `uniqueId` dans `backend/src/sku/sku.ts` |
 | Modèle LLM par défaut | `gpt-4o` (OpenAI) ou `claude-sonnet-4-5` (Anthropic) | `LLM_MODEL` |

@@ -16,6 +16,8 @@ export interface RetryOptions {
   maxDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  /** Remplace `isRetryable` pour décider si une erreur mérite une nouvelle tentative. */
+  shouldRetry?: (error: unknown) => boolean;
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -40,13 +42,14 @@ export async function withRetry<T>(
     maxDelayMs = 30_000,
     sleep = defaultSleep,
     random = Math.random,
+    shouldRetry = isRetryable,
   } = options;
 
   for (let attempt = 0; ; attempt++) {
     try {
       return await operation(attempt);
     } catch (error) {
-      if (attempt >= retries || !isRetryable(error)) throw error;
+      if (attempt >= retries || !shouldRetry(error)) throw error;
       const backoff = Math.min(maxDelayMs, baseDelayMs * 2 ** attempt) * (0.5 + random() / 2);
       const retryAfter = error instanceof HttpError ? error.retryAfterSeconds : undefined;
       await sleep(retryAfter !== undefined ? Math.min(maxDelayMs, retryAfter * 1000) : backoff);
