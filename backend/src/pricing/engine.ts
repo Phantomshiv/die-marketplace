@@ -224,6 +224,20 @@ export function checkPlausibility(
   others: { packaging: Packaging; price: number }[],
 ): PriceEstimate {
   if (estimate.suggestedPrice === null) return estimate;
+  // L'écart se mesure aussi sur la fourchette finale, prix de référence compris.
+  if (
+    !estimate.reference?.usedAlone &&
+    estimate.high > MAX_PRICE_SPREAD * estimate.low
+  ) {
+    return {
+      ...estimate,
+      confidence: "low",
+      suggestedPrice: null,
+      implausible:
+        `Prix incohérents : de ${estimate.low} à ${estimate.high} ${estimate.currency} pour des annonces censées vendre le même objet. ` +
+        `Certaines ne vendent sans doute qu'une pièce.`,
+    };
+  }
   for (const lower of ["BOITE", "LOOSE"] as const) {
     if (PACKAGING_RANK[lower] >= PACKAGING_RANK[packaging]) continue;
     const prices = others
