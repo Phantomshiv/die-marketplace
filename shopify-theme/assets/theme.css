@@ -29,3 +29,9 @@
 @media(max-width:520px){.collector-head{gap:14px}.collector-avatar{width:60px;height:60px;font-size:24px}.collector-stats{grid-template-columns:1fr;gap:12px}.stat dd{font-size:32px}.collector-grid{grid-template-columns:1fr}.grade-bars li{grid-template-columns:96px 1fr 20px}}
 img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;border-radius:4px}
 .faction-brief img.emblem{max-width:min(230px,28vw)}
+.battle{margin-block:28px;border:2px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:#141a26}
+.battle canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.battle-caption{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;background:var(--ink);color:var(--cream)}
+.battle-caption .pixel{color:var(--lime)}
+.battle-caption ul{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;margin:0;padding:0;font-size:13px}
+
