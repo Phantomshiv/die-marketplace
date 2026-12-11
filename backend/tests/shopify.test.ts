@@ -358,13 +358,13 @@ describe("ShopifyCollections", () => {
     });
   });
 
-  it("ne recrée pas une collection existante et n'ouvre pas de rayon « Autre »", async () => {
+  it("publie sans la recréer une collection existante et n'ouvre pas de rayon « Autre »", async () => {
     const { shopify, operations } = fakeGraphql(["Cobra"]);
     await new ShopifyCollections(shopify).ensure({
       title: "Cobra",
       tag: "Cobra",
     });
-    expect(operations.map((op) => op.name)).toEqual(["FindCollection"]);
+    expect(operations.map((op) => op.name)).toEqual(["FindCollection", "Publications", "Publish"]);
     expect(factionCollection("Autre")).toBeUndefined();
     expect(allFactionCollections()).toHaveLength(15);
   });

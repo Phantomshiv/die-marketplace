@@ -15,7 +15,7 @@ export interface CollectionSpec {
 }
 
 export interface CollectionManager {
-  /** Crée la collection si elle n'existe pas encore ; sans effet sinon. */
+  /** Crée la collection si elle n'existe pas encore et s'assure qu'elle est publiée. */
   ensure(spec: CollectionSpec): Promise<void>;
 }
 
@@ -94,46 +94,34 @@ export class ShopifyCollections implements CollectionManager {
       collections: { nodes: { id: string; title: string }[] };
     }>(FIND, { query: `title:"${spec.title.replace(/["\\]/g, " ")}"` });
     // La recherche Shopify est approximative : seul un titre identique compte.
-    if (!found.collections.nodes.some((node) => node.title === spec.title)) {
+    let id = found.collections.nodes.find((node) => node.title === spec.title)?.id;
+    if (!id) {
       const created = await this.shopify.query<{
-        collectionCreate: {
-          collection: { id: string } | null;
-          userErrors: UserError[];
-        };
+        collectionCreate: { collection: { id: string } | null; userErrors: UserError[] };
       }>(
         CREATE,
         {
           input: {
             title: spec.title,
-            ...(spec.templateSuffix
-              ? { templateSuffix: spec.templateSuffix }
-              : {}),
+            ...(spec.templateSuffix ? { templateSuffix: spec.templateSuffix } : {}),
             ruleSet: {
               appliedDisjunctively: false,
-              rules: [
-                { column: "TAG", relation: "EQUALS", condition: spec.tag },
-              ],
+              rules: [{ column: "TAG", relation: "EQUALS", condition: spec.tag }],
             },
           },
         },
         { idempotent: false },
       );
-      assertNoUserErrors(
-        "collectionCreate",
-        created.collectionCreate.userErrors,
-      );
-      const id = created.collectionCreate.collection?.id;
+      assertNoUserErrors("collectionCreate", created.collectionCreate.userErrors);
+      id = created.collectionCreate.collection?.id;
       if (!id) throw new Error("Shopify n'a pas renvoyé la collection créée.");
-
-      this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
-      const published = await this.shopify.query<{
-        publishablePublish: { userErrors: UserError[] };
-      }>(PUBLISH, { id, input: [{ publicationId: this.publicationId }] });
-      assertNoUserErrors(
-        "publishablePublish",
-        published.publishablePublish.userErrors,
-      );
     }
+    // Publier une collection déjà publiée est sans effet : rattrape une publication qui a échoué.
+    this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
+    const published = await this.shopify.query<{
+      publishablePublish: { userErrors: UserError[] };
+    }>(PUBLISH, { id, input: [{ publicationId: this.publicationId }] });
+    assertNoUserErrors("publishablePublish", published.publishablePublish.userErrors);
     this.known.add(spec.title);
   }
 }
