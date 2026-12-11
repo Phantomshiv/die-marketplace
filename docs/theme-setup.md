@@ -4,7 +4,7 @@
 
 Node 22 ou supérieur. Depuis `theme-tools/`, exécuter `npm ci`, puis `npm run dev`. Port 9292 (variable `PORT` disponible). Les templates de `shopify-theme/` sont rendus directement avec LiquidJS ; seuls les tags Shopify de formulaire, pagination et section sont adaptés. Ce n’est pas un second frontend. Aucun backend ni secret n’est nécessaire.
 
-Le bandeau de démonstration, les pages explicatives et le checkout simulé signalent les données fictives. Le panier est isolé par cookie de session HttpOnly ; il est perdu au redémarrage du serveur. Aucun e-mail n’est envoyé. Ne pas fournir de données personnelles dans le formulaire de démo. Les images de démonstration ne représentent pas un stock réel et ne doivent pas servir à vendre les objets.
+Le bandeau de démonstration, les pages explicatives et le checkout simulé signalent les données fictives. Le panier est isolé par cookie de session HttpOnly et SameSite=Strict ; il est perdu au redémarrage du serveur. La mémoire est limitée aux 500 dernières sessions de démo ; une session plus ancienne peut donc perdre son panier. Aucun e-mail n’est envoyé. Ne pas fournir de données personnelles dans le formulaire de démo. Les images de démonstration ne représentent pas un stock réel et ne doivent pas servir à vendre les objets.
 
 ## Prévisualiser dans Shopify sans publier
 

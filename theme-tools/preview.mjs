@@ -106,7 +106,11 @@ export const server = createServer(async (req, res) => {
       try { return send(200,await readFile(join(theme,'assets',file)),types[ext]); } catch { return send(404,'Not found','text/plain'); }
     }
     let sessionId = req.headers.cookie?.match(/(?:^|; )die_preview=([a-f0-9-]+)/)?.[1];
-    if (!sessions.has(sessionId)) { sessionId = randomUUID(); sessions.set(sessionId,new Map()); res.setHeader('Set-Cookie',`die_preview=${sessionId}; Path=/; HttpOnly; SameSite=Strict`); }
+    if (!sessions.has(sessionId)) {
+      if (sessions.size>=500) sessions.delete(sessions.keys().next().value);
+      sessionId = randomUUID(); sessions.set(sessionId,new Map());
+      res.setHeader('Set-Cookie',`die_preview=${sessionId}; Path=/; HttpOnly; SameSite=Strict`);
+    }
     const items = sessions.get(sessionId);
     if (url.pathname === '/cart.js') return json(200,cartData(items));
     if (url.pathname === '/search/suggest.json') return json(200,{resources:{results:{products:findProducts(url.searchParams.get('q') || '').slice(0,5).map((p) => ({title:p.title,vendor:p.vendor,url:p.url,image:p.featured_image.src,price:(p.price/100).toFixed(2)}))}}});
