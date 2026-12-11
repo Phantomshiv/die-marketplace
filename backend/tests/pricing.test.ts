@@ -1034,6 +1034,12 @@ describe("véhicules et playsets", () => {
         ),
       ).toBe(true);
     }
+    expect(
+      namesCharacter(
+        "Killer W.H.A.L.E.",
+        "1984 GI JOE KILLER W.H.A.L.E. W/ CUTTER",
+      ),
+    ).toBe(true);
     expect(namesCharacter("U.S.S. Flagg", "1985 GI Joe Keel-Haul admiral")).toBe(
       false,
     );

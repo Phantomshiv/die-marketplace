@@ -41,21 +41,14 @@ function tokens(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Mots d'un nom, sigles épelés recollés : « U.S.S. Flagg » et « USS Flagg » donnent « uss flagg ». */
+/** Mots d'un nom, sigles à points recollés : « U.S.S. Flagg » et « USS Flagg » donnent « uss flagg ». */
 function nameTokens(text: string): string[] {
-  const merged: string[] = [];
-  let acronym = "";
-  for (const word of tokens(text)) {
-    if (/^[a-z]$/.test(word)) {
-      acronym += word;
-      continue;
-    }
-    if (acronym) merged.push(acronym);
-    acronym = "";
-    merged.push(word);
-  }
-  if (acronym) merged.push(acronym);
-  return merged;
+  return tokens(
+    text.replace(
+      /\b(?:[A-Za-z]\.){2,}/g,
+      (acronym) => `${acronym.replace(/\./g, "")} `,
+    ),
+  );
 }
 
 /** Garde-fou sans LLM : le titre doit nommer le personnage, le véhicule ou le playset (« Storm Shadow » ou « Stormshadow »). */
