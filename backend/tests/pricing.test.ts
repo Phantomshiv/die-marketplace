@@ -112,6 +112,7 @@ describe("isValidComparable", () => {
       valid({ ...SNAKE_EYES, packaging: "SCELLE" }, { packaging: "SCELLE" }, title);
     expect(sealed("GI Joe Snake Eyes 1985 sous blister")).toBe(true);
     expect(sealed("GI Joe Snake Eyes 1985 factory sealed")).toBe(true);
+    expect(sealed("GI Joe Snake Eyes 1985 figure sealed")).toBe(true);
     expect(sealed("GI Joe Snake Eyes 1985 carded")).toBe(false);
     expect(sealed("GI Joe Snake Eyes 1985 unpunched card AFA graded")).toBe(false);
     expect(sealed("GI Joe Snake Eyes 1985 MOC opened blister")).toBe(false);

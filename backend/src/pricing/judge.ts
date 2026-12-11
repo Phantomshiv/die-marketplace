@@ -57,7 +57,7 @@ export function isOriginal(title: string): boolean {
   const flat = found.join(" ");
   return (
     !found.some((word) => NOT_ORIGINAL.has(word)) &&
-    !NOT_ORIGINAL_PHRASES.some((phrase) => flat.includes(phrase))
+    !NOT_ORIGINAL_PHRASES.some((phrase) => ` ${flat} `.includes(` ${phrase} `))
   );
 }
 
@@ -81,7 +81,7 @@ export function provesSealed(title: string): boolean {
   const flat = found.join(" ");
   return (
     !found.some((word) => OPENED.has(word)) &&
-    (found.some((word) => SEALED.has(word)) || SEALED_PHRASES.some((phrase) => flat.includes(phrase)))
+    (found.some((word) => SEALED.has(word)) || SEALED_PHRASES.some((phrase) => ` ${flat} `.includes(` ${phrase} `)))
   );
 }
 
