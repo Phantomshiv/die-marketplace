@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, basename } from 'node:path';
 import { Liquid } from 'liquidjs';
-import { products, pages, conditionLabels } from './fixtures.mjs';
+import { products, pages, conditionLabels, slug } from './fixtures.mjs';
 
 const theme = fileURLToPath(new URL('../shopify-theme/', import.meta.url));
 const engine = new Liquid({ root: join(theme, 'snippets'), extname: '.liquid', strictFilters: true });
@@ -39,10 +39,16 @@ async function section(type, id, options, context) {
   return `<div id="shopify-section-${id}" class="shopify-section">${await engine.parseAndRender(source, { ...context, section: { id, settings, blocks } }, { globals: context })}</div>`;
 }
 const sortOptions = [{ value:'created-descending',name:'Les nouveautés' },{ value:'price-ascending',name:'Prix croissant' },{ value:'price-descending',name:'Prix décroissant' },{ value:'title-ascending',name:'Nom, A–Z' }];
-const categories = { consoles: 'Consoles & accessoires', 'jeux-video': 'Jeux vidéo', 'pop-culture': 'Pop culture', objets: 'Objets de collection', all: 'Toute la collection' };
+const factions = [...new Set(products.map((p) => p.metafields.custom.faction.value))];
+const owners = [...new Set(products.map((p) => p.owner).filter(Boolean))];
+// handle -> { title, template_suffix, products }
+const categories = {
+  all: { title: 'Toutes les figurines', products },
+  ...Object.fromEntries(factions.map((faction) => [slug(faction), { title: faction, products: products.filter((p) => p.metafields.custom.faction.value === faction) }])),
+  ...Object.fromEntries(owners.map((owner) => [`collection-de-${slug(owner)}`, { title: `Collection de ${owner}`, template_suffix: 'collectionneur', products: products.filter((p) => p.owner === owner && p.available) }])),
+};
 const configFilters = [
-  ['Catégorie', 'filter.p.product_type', ['Consoles', 'Jeux vidéo', 'Jouets', 'Vinyles', 'Cartes', 'Livres & BD', 'Figurines']],
-  ['Plateforme', 'filter.p.m.retro.plateforme', ['Game Boy Color', 'Game Boy', 'PlayStation', 'Dreamcast']],
+  ['Faction', 'filter.p.m.custom.faction', factions],
   ['Époque', 'filter.p.tag', ['Années 80', 'Années 90']],
   ['État', 'filter.p.m.custom.condition', ['NEW', 'MINT', 'NEAR_MINT', 'GOOD', 'FAIR', 'HS']],
   ['Disponibilité', 'filter.v.availability', ['1', '0']],
@@ -50,8 +56,7 @@ const configFilters = [
 function matches(product, params, except = '') {
   for (const [key, values] of Object.entries(Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)])))) {
     if (key === except) continue;
-    if (key === 'filter.p.product_type' && !values.includes(product.type)) return false;
-    if (key === 'filter.p.m.retro.plateforme' && !values.includes(product.metafields.retro.plateforme.value)) return false;
+    if (key === 'filter.p.m.custom.faction' && !values.includes(product.metafields.custom.faction.value)) return false;
     if (key === 'filter.p.tag' && !values.includes(product.metafields.custom.year.value < 1990 ? 'Années 80' : 'Années 90')) return false;
     if (key === 'filter.p.m.custom.condition' && !values.includes(product.metafields.custom.condition.value)) return false;
     if (key === 'filter.v.availability' && !values.includes(product.available ? '1' : '0')) return false;
@@ -62,7 +67,8 @@ function matches(product, params, except = '') {
 }
 export function makeCollection(url) {
   const handle = url.pathname.split('/').pop();
-  const base = ['all', 'consoles'].includes(handle) ? products : [];
+  const category = categories[handle] || categories.all;
+  const base = category.products;
   const params = url.searchParams;
   const remove = (key, value) => { const copy = new URL(url); if (value === undefined) copy.searchParams.delete(key); else { const rest = copy.searchParams.getAll(key).filter((v) => v !== value); copy.searchParams.delete(key); rest.forEach((v) => copy.searchParams.append(key, v)); } return copy.pathname + copy.search; };
   const filters = configFilters.map(([label, key, values]) => {
@@ -76,9 +82,15 @@ export function makeCollection(url) {
   if (sort === 'price-ascending') filtered.sort((a,b) => a.price-b.price);
   if (sort === 'price-descending') filtered.sort((a,b) => b.price-a.price);
   if (sort === 'title-ascending') filtered.sort((a,b) => a.title.localeCompare(b.title));
-  return { title:categories[handle] || 'Toute la collection',description:'Des pièces singulières, des souvenirs à retrouver. À vous de dénicher la suite de leur histoire.',url:url.pathname,products:filtered,products_count:filtered.length,filters,sort_options:sortOptions,sort_by:sort,default_sort_by:'created-descending' };
+  return { title:category.title,handle,template_suffix:category.template_suffix || '',description:category.template_suffix ? '' : 'Des figurines expertisées une à une. À vous de recruter la prochaine.',url:url.pathname,products:filtered,products_count:filtered.length,filters,sort_options:sortOptions,sort_by:sort,default_sort_by:'created-descending' };
 }
-function findProducts(term) { const q = term.toLocaleLowerCase('fr'); return products.filter((p) => [p.title,p.vendor,p.metafields.retro.plateforme.value,p.selected_or_first_available_variant.sku].some((value) => value.toLocaleLowerCase('fr').includes(q))); }
+// Itérable comme sur Shopify (`for c in collections`) et adressable par handle (`collections.all`).
+function allCollections() {
+  const list = Object.keys(categories).map((handle) => makeCollection(new URL(`http://localhost/collections/${handle}`)));
+  for (const item of list) list[item.handle] = item;
+  return list;
+}
+function findProducts(term) { const q = term.toLocaleLowerCase('fr'); return products.filter((p) => [p.title,p.vendor,p.metafields.custom.faction.value,p.selected_or_first_available_variant.sku].some((value) => value.toLocaleLowerCase('fr').includes(q))); }
 const sessions = new Map();
 function cartData(items) {
   const lines = [...items.entries()].map(([id, properties]) => { const product = products.find((p) => p.selected_or_first_available_variant.id === id); return { id,variant_id:id,key:String(id),quantity:1,product_title:product.title,product,properties,price:product.price,final_line_price:product.price,url:product.url,image:product.featured_image.src,url_to_remove:`/cart/change?id=${id}&quantity=0` }; });
@@ -129,8 +141,9 @@ export const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/cart/change') { items.delete(Number(url.searchParams.get('id'))); res.writeHead(303,{Location:'/cart'}); return res.end(); }
     let template='404'; let code=200; let extra={}; let title='Page introuvable';
-    if (url.pathname === '/') { template='index'; title='Des pièces uniques. De nouvelles histoires.'; }
-    else if (url.pathname.startsWith('/collections/') && categories[url.pathname.split('/').pop()]) { template='collection'; extra.collection=makeCollection(url); title=extra.collection.title; }
+    if (url.pathname === '/') { template='index'; title='Figurines G.I. Joe de collection'; }
+    else if (url.pathname.startsWith('/collections/') && categories[url.pathname.split('/').pop()]) { extra.collection=makeCollection(url); template=extra.collection.template_suffix ? `collection.${extra.collection.template_suffix}` : 'collection'; title=extra.collection.title; }
+    else if (url.pathname === '/collections') { template='list-collections'; title='Factions et collections'; }
     else if (url.pathname.startsWith('/products/')) { const product = products.find((p) => p.handle === url.pathname.split('/').pop()); if (product) { template='product'; extra.product=product; title=product.title; } }
     else if (url.pathname === '/cart') { template='cart'; title='Mon inventaire'; }
     else if (url.pathname === '/search') { template='search'; const q=url.searchParams.get('q') || ''; const found=findProducts(q); extra.search={performed:Boolean(q),terms:q,results:found,results_count:found.length}; title='Recherche'; }
@@ -139,7 +152,7 @@ export const server = createServer(async (req, res) => {
     if (checkout) title='Paiement — Démonstration';
     if (template === '404' && !checkout) code=404;
     const settings=JSON.parse(await readFile(join(theme,'config/settings_data.json'),'utf8')).current;
-    const context={...extra,settings,shop:{name:'DIE. Marketplace',currency:'EUR',policies:[]},cart:cartData(items),request:{locale:{iso_code:'fr'},page_type:template},routes:{root_url:'/',all_products_collection_url:'/collections/all',search_url:'/search',cart_url:'/cart'},collections:{all:makeCollection(new URL('http://localhost/collections/all'))},page_title:title,page_description:'Jeux, consoles et trésors de la pop culture. Une seconde vie pour vos premières passions.',canonical_url:`${url.origin}${url.pathname}`,current_page:1,paginate:{pages:1},form:{},content_for_header:'<meta name="robots" content="noindex,nofollow">'};
+    const context={...extra,settings,shop:{name:'DIE. Marketplace',currency:'EUR',policies:[]},cart:cartData(items),request:{locale:{iso_code:'fr'},page_type:template},routes:{root_url:'/',collections_url:'/collections',all_products_collection_url:'/collections/all',search_url:'/search',cart_url:'/cart'},collections:allCollections(),page_title:title,page_description:'La boutique consacrée aux figurines G.I. Joe : Joes, Cobras, Tiger Force et collections de passionnés.',canonical_url:`${url.origin}${url.pathname}`,current_page:1,paginate:{pages:1},form:{},content_for_header:'<meta name="robots" content="noindex,nofollow">'};
     const notice='<div class="preview-notice">DÉMONSTRATION · Catalogue et expertises fictifs, photos illustratives. Aucun achat réel. <a href="/pages/faq">En savoir plus</a></div>';
     let content='';
     if (checkout) content='<section class="wrap section-space content-page preview-checkout"><p class="eyebrow purple">MODE DÉMONSTRATION</p><h1>Votre inventaire est prêt.</h1><p>Le paiement Shopify n’est pas connecté à cet aperçu. Aucun achat ni débit ne peut avoir lieu.</p><p>En boutique, ce bouton ouvre le paiement sécurisé Shopify avec les options et frais de livraison.</p><a class="button button-purple" href="/cart">Revenir à mon inventaire</a></section>';

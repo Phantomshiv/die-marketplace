@@ -1,6 +1,6 @@
 {% liquid
   assign grade = card_product.metafields.retro.etat_grade.value | default: card_product.metafields.custom.condition.value
-  assign platform = card_product.metafields.retro.plateforme.value | default: card_product.vendor
+  assign platform = card_product.metafields.custom.faction.value | default: card_product.vendor
 %}
 <article class="product-card{% unless card_product.available %} is-sold{% endunless %}">
   <a class="product-image-link" href="{{ card_product.url }}" aria-label="{{ card_product.title | escape }}">

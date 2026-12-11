@@ -11,7 +11,7 @@ Le bandeau de démonstration, les pages explicatives et le checkout simulé sign
 1. Utiliser une boutique de développement et des produits de test (stock suivi, quantité 1, poursuite des ventes hors stock désactivée).
 2. Depuis `theme-tools/`, lancer `npx shopify theme dev --path ../shopify-theme --store NOM.myshopify.com`. L’authentification Shopify s’ouvre avec les droits du collaborateur. Cette commande n’a pas été exécutée ici faute d’accès à une boutique.
 3. Pour téléverser un thème de revue : `npx shopify theme push --path ../shopify-theme --store NOM.myshopify.com --unpublished`. Ne pas publier sans validation. Le dépôt est un monorepo : l’intégration GitHub Shopify ne peut pas prendre ce sous-dossier comme racine ; utiliser CLI ou une branche de distribution dédiée.
-4. Dans l’éditeur, configurer l’enseigne, les couleurs, le menu, les liens des rayons, les collections mises en avant et une photo éditoriale. La photo de Game Boy jaune incluse est éditoriale, pas une promesse de stock.
+4. Dans l’éditeur, configurer l’enseigne, les couleurs, le menu, les liens des rayons, les collections mises en avant et une photo éditoriale. Les illustrations de figurines incluses sont éditoriales, pas une promesse de stock.
 5. Créer `notre-histoire`, `faq`, `contact` dans Pages ; affecter le modèle `page.contact` au contact. Les liens du menu principal peuvent être remplacés dans le réglage de l’en-tête. Adapter les textes de présentation au vendeur réel.
 
 L’étagère d’accueil trie les produits chargés par date de publication décroissante. Pour un catalogue de plus de 50 pièces, sélectionner une collection « Nouveautés » dont l’ordre Shopify est « plus récents » : Liquid ne charge par défaut que les 50 premiers produits d’une collection.
@@ -32,7 +32,9 @@ Le backend actuel publie `custom.*`, pas `retro.*`, et son échelle comporte cin
 | Justification | `retro.etat_justification` | liste des défauts |
 | Défauts | `retro.defauts` (liste JSON) | `custom.defects` (liste) |
 | Année | `retro.annee` | `custom.year` |
-| Plateforme | `retro.plateforme` | vendeur (aucune plateforme inventée) |
+| Faction | — | `custom.faction` |
+| Propriétaire | — | `custom.owner` (lien vers sa collection `collection.collectionneur`) |
+| Rareté | — | `custom.rarity_score` (0 à 100) |
 | Fourchette marché | `retro.prix_marche_bas`, `retro.prix_marche_haut` | `custom.market_comps.value.low/high` |
 | Échantillon/date | `retro.nb_comparables`, `retro.date_estimation` | `custom.market_comps.value.sample_size/estimated_at` |
 | Boîte/notice | — | `custom.has_box`, `custom.has_manual` |
@@ -55,3 +57,14 @@ Les prix des metafields sont exprimés en unités de devise (euros), ceux de Sho
 `npm run check` exécute Shopify Theme Check avec le niveau d’échec `error`. `npm test` vérifie les pages Liquid réellement rendues, les paramètres de filtres et de tri, les cas de recherche, les stocks uniques, le panier et l’absence de vrai checkout. La CI s’exécute indépendamment du backend ; aucune clé Shopify requise.
 
 Les sprites sont des SVG originaux en pixel art ; l’animation décorative est masquée aux lecteurs d’écran et arrêtée avec `prefers-reduced-motion`. Les dialogues natifs piègent le focus ; le tiroir de filtres dispose d’un cycle clavier, Échap et retour au déclencheur. Aucun avis, note client ou rabais fictif n’est affiché.
+
+## Univers G.I. Joe et collections de propriétaire
+
+La boutique ne vend que des figurines G.I. Joe. Deux familles de collections Shopify, créées par le backend :
+
+- **Factions** (G.I. Joe, Cobra, Tiger Force…) : rayons classiques, modèle `collection`.
+- **Collections de propriétaire** (« Collection de Mathieu ») : modèle `collection.collectionneur`, qui ajoute la section `collector-overview` au-dessus de la grille.
+
+La vue d’ensemble est calculée par le thème sur les pièces **actuellement en vente** de la collection (jusqu’à 250) : valeur totale et moyenne, nombre de figurines, rareté moyenne (`custom.rarity_score`), qualité moyenne et répartition par état (`custom.condition`), factions représentées (`custom.faction`), pièce la plus cotée et la plus rare. Une pièce vendue sort de la collection (règle de stock côté backend). Avec des filtres actifs, les chiffres portent sur la sélection filtrée.
+
+La page `/collections` (`list-collections`) et l’accueil listent les collections de propriétaire, reconnues à leur modèle `collectionneur`.

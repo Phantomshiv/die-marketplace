@@ -1,0 +1,124 @@
+{% liquid
+  assign owner_name = collection.title | remove_first: 'Collection de '
+  assign filtered = false
+  for filter in collection.filters
+    if filter.active_values.size > 0
+      assign filtered = true
+    endif
+    if filter.type == 'price_range'
+      if filter.min_value.value != nil or filter.max_value.value != nil
+        assign filtered = true
+      endif
+    endif
+  endfor
+  assign piece_count = 0
+  assign total_value = 0
+  assign rarity_sum = 0
+  assign rarity_count = 0
+  assign grade_sum = 0
+  assign grade_count = 0
+  assign complete_count = 0
+  assign count_mint = 0
+  assign count_near_mint = 0
+  assign count_good = 0
+  assign count_used = 0
+  assign top_price = 0
+  assign top_piece = nil
+  assign top_rarity = -1
+  assign rarest_piece = nil
+  assign faction_names = ''
+%}
+{% paginate collection.products by 250 %}
+  {% liquid
+    for item in collection.products
+      unless item.available
+        continue
+      endunless
+      assign piece_count = piece_count | plus: 1
+      assign total_value = total_value | plus: item.price
+      if item.price > top_price
+        assign top_price = item.price
+        assign top_piece = item
+      endif
+      assign rarity = item.metafields.custom.rarity_score.value
+      if rarity != blank
+        assign rarity_sum = rarity_sum | plus: rarity
+        assign rarity_count = rarity_count | plus: 1
+        if rarity > top_rarity
+          assign top_rarity = rarity
+          assign rarest_piece = item
+        endif
+      endif
+      assign item_grade = item.metafields.custom.condition.value | upcase
+      case item_grade
+        when 'MINT'
+          assign grade_sum = grade_sum | plus: 5
+          assign grade_count = grade_count | plus: 1
+          assign count_mint = count_mint | plus: 1
+        when 'NEAR_MINT'
+          assign grade_sum = grade_sum | plus: 4
+          assign grade_count = grade_count | plus: 1
+          assign count_near_mint = count_near_mint | plus: 1
+        when 'GOOD'
+          assign grade_sum = grade_sum | plus: 3
+          assign grade_count = grade_count | plus: 1
+          assign count_good = count_good | plus: 1
+        when 'FAIR'
+          assign grade_sum = grade_sum | plus: 2
+          assign grade_count = grade_count | plus: 1
+          assign count_used = count_used | plus: 1
+        when 'POOR'
+          assign grade_sum = grade_sum | plus: 1
+          assign grade_count = grade_count | plus: 1
+          assign count_used = count_used | plus: 1
+      endcase
+      if item.tags contains 'Complet'
+        assign complete_count = complete_count | plus: 1
+      endif
+      assign item_faction = item.metafields.custom.faction.value
+      if item_faction != blank
+        assign faction_names = faction_names | append: item_faction | append: '||'
+      endif
+    endfor
+  %}
+{% endpaginate %}
+{% liquid
+  assign rarity_average = 0
+  if rarity_count > 0
+    assign rarity_average = rarity_sum | times: 1.0 | divided_by: rarity_count | round
+  endif
+  assign grade_average = 0
+  if grade_count > 0
+    assign grade_average = grade_sum | times: 1.0 | divided_by: grade_count | round
+  endif
+  assign grade_average_decimal = 0
+  if grade_count > 0
+    assign grade_average_decimal = grade_sum | times: 1.0 | divided_by: grade_count | round: 1
+  endif
+  assign faction_list = faction_names | split: '||'
+  assign faction_unique = faction_list | uniq
+%}
+<section class="collector-overview wrap" aria-labelledby="collector-title">
+  <nav class="breadcrumbs" aria-label="Fil d’Ariane"><a href="{{ routes.root_url }}">Accueil</a><span aria-hidden="true">/</span><a href="{{ routes.collections_url }}">Collections</a><span aria-hidden="true">/</span><span>{{ collection.title | escape }}</span></nav>
+  <div class="collector-head"><div class="collector-avatar" aria-hidden="true">{{ owner_name | slice: 0 | upcase | escape }}</div><div><p class="eyebrow purple">{% render 'icon', name: 'users' %} COLLECTION D’UN PASSIONNÉ</p><h1 id="collector-title">{{ collection.title | escape }}</h1><p class="collector-sub">{% if filtered %}Vue d’ensemble de la sélection filtrée.{% else %}Vue d’ensemble des figurines de {{ owner_name | escape }} actuellement en vente.{% endif %}</p></div></div>
+  {% if piece_count > 0 %}
+  <dl class="collector-stats">
+    <div class="stat stat-value"><dt>Valeur totale</dt><dd>{{ total_value | money }}</dd><span>{{ total_value | divided_by: piece_count | money }} en moyenne par pièce</span></div>
+    <div class="stat"><dt>Figurines</dt><dd>{{ piece_count }}</dd><span>{{ complete_count }} complète{% unless complete_count == 1 %}s{% endunless %} avec accessoires</span></div>
+    <div class="stat"><dt>Rareté moyenne</dt><dd>{% if rarity_count > 0 %}{{ rarity_average }}<small> / 100</small>{% else %}—{% endif %}</dd>{% if rarity_count > 0 %}<div class="stat-bar" role="img" aria-label="Rareté moyenne : {{ rarity_average }} sur 100"><span style="width: {{ rarity_average }}%"></span></div>{% else %}<span>Non renseignée</span>{% endif %}</div>
+    <div class="stat"><dt>Qualité moyenne</dt><dd class="stat-text">{% if grade_count > 0 %}{% case grade_average %}{% when 5 %}Comme neuf{% when 4 %}Très bon état{% when 3 %}Bon état{% else %}État d’usage{% endcase %}{% else %}—{% endif %}</dd>{% if grade_count > 0 %}<span>{{ grade_average_decimal }} / 5 sur l’échelle d’état</span>{% else %}<span>Non renseignée</span>{% endif %}</div>
+  </dl>
+  <div class="collector-details">
+    <div class="collector-panel"><h2>Répartition par état</h2><ul class="grade-bars">
+      {% if count_mint > 0 %}<li><span>Comme neuf</span><div class="stat-bar"><span style="width: {{ count_mint | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_mint }}</strong></li>{% endif %}
+      {% if count_near_mint > 0 %}<li><span>Très bon état</span><div class="stat-bar"><span style="width: {{ count_near_mint | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_near_mint }}</strong></li>{% endif %}
+      {% if count_good > 0 %}<li><span>Bon état</span><div class="stat-bar"><span style="width: {{ count_good | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_good }}</strong></li>{% endif %}
+      {% if count_used > 0 %}<li><span>État d’usage</span><div class="stat-bar"><span style="width: {{ count_used | times: 100 | divided_by: piece_count }}%"></span></div><strong>{{ count_used }}</strong></li>{% endif %}
+    </ul></div>
+    <div class="collector-panel"><h2>Factions représentées</h2><ul class="faction-chips">{% for faction in faction_unique %}{% assign faction_count = 0 %}{% for name in faction_list %}{% if name == faction %}{% assign faction_count = faction_count | plus: 1 %}{% endif %}{% endfor %}<li>{{ faction | escape }} <strong>{{ faction_count }}</strong></li>{% else %}<li>Non renseignées</li>{% endfor %}</ul></div>
+    <div class="collector-panel"><h2>Pièces maîtresses</h2><ul class="highlight-list">{% if top_piece %}<li><span>La plus cotée</span><a href="{{ top_piece.url }}">{{ top_piece.title | escape }}</a><strong>{{ top_piece.price | money }}</strong></li>{% endif %}{% if rarest_piece %}<li><span>La plus rare</span><a href="{{ rarest_piece.url }}">{{ rarest_piece.title | escape }}</a><strong>{{ top_rarity }} / 100</strong></li>{% endif %}</ul></div>
+  </div>
+  <p class="collector-note">Valeur calculée sur les prix de vente affichés. La rareté et l’état sont estimés avec l’aide de l’IA à partir des photos.{% if collection.products_count > 250 %} Chiffres calculés sur les 250 premières pièces.{% endif %}</p>
+  {% else %}<p class="collector-empty">Aucune figurine de cette collection n’est en vente pour le moment.</p>{% endif %}
+</section>
+{% schema %}{"name":"Vue du collectionneur","settings":[]}{% endschema %}
