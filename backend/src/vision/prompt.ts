@@ -1,6 +1,7 @@
 import {
   CATEGORIES,
   CONDITIONS,
+  ITEM_KINDS,
   visionAnalysisSchema,
   type VisionAnalysis,
 } from "../domain.js";
@@ -56,6 +57,17 @@ export function parseVisionResponse(text: string): VisionAnalysis {
     raw = JSON.parse(text.slice(start, end + 1));
   } catch {
     throw new VisionParseError("JSON invalide");
+  }
+  // Un objet refusé n'a pas de type : seul un article accepté doit en porter un valide.
+  if (
+    raw !== null &&
+    typeof raw === "object" &&
+    (raw as { est_gi_joe?: unknown }).est_gi_joe === false &&
+    !(ITEM_KINDS as readonly unknown[]).includes(
+      (raw as { type_objet?: unknown }).type_objet,
+    )
+  ) {
+    raw = { ...raw, type_objet: "FIGURINE" };
   }
   const result = visionAnalysisSchema.safeParse(raw);
   if (!result.success) {

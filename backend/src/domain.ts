@@ -43,7 +43,8 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 export const visionAnalysisSchema = z.object({
   /** La boutique ne vend que du G.I. Joe : tout autre objet, ou une pièce détachée seule, est refusé. */
   est_gi_joe: z.boolean(),
-  type_objet: z.enum(ITEM_KINDS).catch("FIGURINE"),
+  /** Sans repli : un type inconnu sur un article G.I. Joe fait refuser la réponse plutôt que de le classer en figurine. */
+  type_objet: z.enum(ITEM_KINDS),
   nom_objet: z.string().trim().min(1),
   /** Nom de code du personnage, ou nom du véhicule ou du playset, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
   personnage: z.string().trim().default(""),

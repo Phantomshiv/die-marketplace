@@ -22,6 +22,7 @@ describe("parseVisionResponse", () => {
     const analysis = parseVisionResponse(
       JSON.stringify({
         est_gi_joe: true,
+        type_objet: "FIGURINE",
         nom_objet: "Objet mystère",
         categorie: "Catégorie inconnue",
         etat: "GOOD",
@@ -40,6 +41,22 @@ describe("parseVisionResponse", () => {
       defauts_detectes: [],
       accessoires: { boite: false, notice: false, complet: false },
     });
+  });
+
+  it("rejette un article G.I. Joe au type absent ou inconnu, sans le classer en figurine", () => {
+    for (const type_objet of [undefined, "ROBOT"]) {
+      const text = JSON.stringify({ ...SAMPLE_ANALYSIS, type_objet });
+      expect(() => parseVisionResponse(text)).toThrow(VisionParseError);
+    }
+  });
+
+  it("lit un objet refusé même sans type", () => {
+    const text = JSON.stringify({
+      ...SAMPLE_ANALYSIS,
+      est_gi_joe: false,
+      type_objet: undefined,
+    });
+    expect(parseVisionResponse(text).est_gi_joe).toBe(false);
   });
 
   it("rejette un état hors de l'échelle stricte", () => {
