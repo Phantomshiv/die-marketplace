@@ -45,7 +45,7 @@ function tokens(text: string): string[] {
 function nameTokens(text: string): string[] {
   return tokens(
     text.replace(
-      /\b(?:[A-Za-z]\.){2,}/g,
+      /\b(?:[A-Za-z]\.){2,}[A-Za-z]?\b/g,
       (acronym) => `${acronym.replace(/\./g, "")} `,
     ),
   );

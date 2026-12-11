@@ -1025,6 +1025,7 @@ describe("véhicules et playsets", () => {
     for (const title of [
       "1985 GI Joe USS Flagg aircraft carrier",
       "1985 G.I. Joe U.S.S. Flagg",
+      "1985 G.I.Joe U.S.S Flagg carrier",
     ]) {
       expect(
         isValidComparable(
