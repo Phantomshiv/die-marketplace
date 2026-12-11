@@ -39,6 +39,7 @@ npm run dev               # http://localhost:3000/healthz
 - [Variables d'environnement et accès à fournir](docs/configuration.md)
 - [Déploiement et maintenance](docs/deployment.md)
 - [Plan de croissance](docs/growth-plan.md)
+- [Passation pour un nouveau collaborateur](docs/HANDOFF.md)
 
 ## Avancement
 
