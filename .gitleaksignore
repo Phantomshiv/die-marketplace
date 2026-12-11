@@ -1,3 +1,5 @@
 # Faux positifs : dans .env.example, `JWT_SECRET=` (vide) était suivi de `JWT_TTL_HOURS=72`, pris pour sa valeur.
 3cae9dd90d2e6033f38b4b18589506325e91bfec:.env.example:generic-api-key:51
 3f261af01b43475ae63a4eca3bfa231dea9fae2c:.env.example:generic-api-key:51
+# Faux positif : secret JWT factice des tests de validation (remplacé depuis par une valeur non détectée).
+c5177b655e1455d588fbff314b69d0efa6e4aaaa:backend/tests/validation.test.ts:generic-api-key:20

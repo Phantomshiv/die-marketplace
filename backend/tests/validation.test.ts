@@ -17,7 +17,7 @@ import {
 import { buildValidationEmail } from "../src/validation/email.js";
 import { ValidationService } from "../src/validation/service.js";
 
-const SECRET = "un-secret-de-test-d-au-moins-32-caracteres";
+const SECRET = "x".repeat(32);
 const PRODUCT_ID = "gid://shopify/Product/42";
 const NOW = new Date("2026-12-11T10:00:00Z");
 const estimate = computeEstimate(
