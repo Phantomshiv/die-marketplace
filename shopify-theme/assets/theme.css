@@ -28,3 +28,4 @@
 @media(max-width:800px){.collectors .section-heading{flex-direction:column;align-items:flex-start}}
 @media(max-width:520px){.collector-head{gap:14px}.collector-avatar{width:60px;height:60px;font-size:24px}.collector-stats{grid-template-columns:1fr;gap:12px}.stat dd{font-size:32px}.collector-grid{grid-template-columns:1fr}.grade-bars li{grid-template-columns:96px 1fr 20px}}
 img.emblem{width:auto!important;max-width:min(230px,52vw);object-fit:contain;border-radius:4px}
+.faction-brief img.emblem{max-width:min(230px,28vw)}
