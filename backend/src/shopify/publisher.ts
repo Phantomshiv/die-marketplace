@@ -16,6 +16,8 @@ export interface ProductSummary {
   storefrontUrl: string | undefined;
   /** Prix de vente actuel ; 0 pour une fiche créée sans prix fiable. */
   price: number;
+  /** Prix suggéré à la création de la fiche ; absent si aucun n'a été proposé. */
+  suggestedPrice?: number;
 }
 
 export interface ProductPublisher {
@@ -36,6 +38,9 @@ const PRODUCT_FIELDS = /* GraphQL */ `
     maxVariantPrice {
       amount
     }
+  }
+  marketComps: metafield(namespace: "custom", key: "market_comps") {
+    value
   }
 `;
 
@@ -91,6 +96,16 @@ interface ProductNode {
   status: ProductStatus;
   onlineStoreUrl: string | null;
   priceRangeV2: { maxVariantPrice: { amount: string } } | null;
+  marketComps?: { value: string } | null;
+}
+
+function suggestedPrice(node: ProductNode): number | undefined {
+  try {
+    const value = (JSON.parse(node.marketComps?.value ?? "{}") as { suggested_price?: unknown }).suggested_price;
+    return typeof value === "number" && value > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface ShopifyPublisherOptions {
@@ -128,6 +143,7 @@ export class ShopifyProductPublisher implements ProductPublisher {
   }
 
   private toSummary(node: ProductNode): ProductSummary {
+    const suggested = suggestedPrice(node);
     return {
       id: node.id,
       title: node.title,
@@ -135,6 +151,7 @@ export class ShopifyProductPublisher implements ProductPublisher {
       adminUrl: adminProductUrl(this.shopify.storeDomain, node.id),
       storefrontUrl: node.onlineStoreUrl ?? undefined,
       price: Number(node.priceRangeV2?.maxVariantPrice.amount ?? 0),
+      ...(suggested === undefined ? {} : { suggestedPrice: suggested }),
     };
   }
 

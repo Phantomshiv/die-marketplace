@@ -301,6 +301,19 @@ describe("endpoints d'action", () => {
     await app.close();
   });
 
+  it("refuse de publier un prix inférieur à la moitié de l'estimation", async () => {
+    const { publisher, app, path } = setup();
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 14).suggestedPrice = 600;
+    const refused = await app.inject({ method: "POST", url: path("publish") });
+    expect(refused.body).toContain("inférieur à la moitié du prix estimé (600)");
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("DRAFT");
+
+    publisher.add(PRODUCT_ID, listing.title, "DRAFT", 300).suggestedPrice = 600;
+    await app.inject({ method: "POST", url: path("publish") });
+    expect(publisher.products.get(PRODUCT_ID)?.status).toBe("ACTIVE");
+    await app.close();
+  });
+
   it("archive le brouillon rejeté (formulaire HTML)", async () => {
     const { publisher, app, path } = setup();
     const done = await app.inject({

@@ -21,6 +21,9 @@ export interface ValidationOptions {
   now?: () => Date;
 }
 
+/** En dessous de cette part du prix suggéré, la publication est refusée : sans doute une erreur de saisie. */
+export const MIN_PRICE_RATIO = 0.5;
+
 export type ActionOutcome =
   | { kind: "done"; action: Action; product: ProductSummary }
   /** L'action demandée n'a plus de sens : produit déjà publié, déjà archivé... */
@@ -112,6 +115,20 @@ export class ValidationService {
         product,
         reason:
           "Cette fiche n'a pas de prix : trop peu de comparables fiables ont été trouvés. Saisissez un prix dans l'admin Shopify, puis publiez.",
+      };
+    }
+    if (
+      action === "publish" &&
+      product.suggestedPrice !== undefined &&
+      product.price < product.suggestedPrice * MIN_PRICE_RATIO
+    ) {
+      return {
+        kind: "noop",
+        action,
+        product,
+        reason:
+          `Le prix de cette fiche (${product.price}) est inférieur à la moitié du prix estimé (${product.suggestedPrice}). ` +
+          "Corrigez-le dans l'admin Shopify, puis publiez.",
       };
     }
     const updated =
