@@ -205,7 +205,8 @@ export function createPricingEngine(options: PricingEngineOptions): PricingEngin
           if (packaging && packaging !== target.packaging) others.push({ packaging, price: c.price });
         });
         rejected += fresh.length - kept.length;
-        if (valid.length >= MIN_COMPARABLES) break;
+        // Une cible scellée ou en boîte a aussi besoin d'annonces moins cotées pour le contrôle de plausibilité.
+        if (valid.length >= MIN_COMPARABLES && (target.packaging === "LOOSE" || others.length >= MIN_COMPARABLES)) break;
       }
 
       const sold = valid.filter((c) => c.kind === "sold");

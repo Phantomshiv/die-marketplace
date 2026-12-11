@@ -263,6 +263,12 @@ describe("contrôle de plausibilité", () => {
     expect(estimate.implausible).toContain("inférieure à celle de la même figurine loose (40 EUR, 3 annonces)");
   });
 
+  it("élargit la recherche d'une figurine scellée tant que le contrôle manque d'annonces loose", async () => {
+    const source = new FakePriceSource([12.9, 13.95, 14.95].map(moc));
+    await createPricingEngine({ sources: [source], judge: new FakeJudge(), currency: "EUR" }).estimate(DUSTY_MOC);
+    expect(source.queries).toEqual(["GI Joe Dusty v2 Tiger Force 1988 MOC", "GI Joe Dusty 1988"]);
+  });
+
   it("garde le prix quand la figurine scellée vaut plus que la loose", async () => {
     const estimate = await engineFor([
       ...[600, 650, 700].map(moc),
