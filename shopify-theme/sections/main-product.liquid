@@ -1,0 +1,44 @@
+{% liquid
+  assign variant = product.selected_or_first_available_variant
+  assign retro = product.metafields.retro
+  assign custom = product.metafields.custom
+  assign grade = retro.etat_grade.value | default: custom.condition.value
+  assign grade_upper = grade | upcase
+  assign defects = retro.defauts.value | default: custom.defects.value
+  assign market = custom.market_comps.value
+  assign market_low = retro.prix_marche_bas.value | default: market.low
+  assign market_high = retro.prix_marche_haut.value | default: market.high
+  assign comparable_count = retro.nb_comparables.value | default: market.sample_size
+  assign estimated_at = retro.date_estimation.value | default: market.estimated_at
+  assign platform = retro.plateforme.value | default: product.vendor
+  assign year = retro.annee.value | default: custom.year.value
+  assign grade_level = 0
+  case grade_upper
+    when 'NEUF', 'NEW', 'SEALED'
+      assign grade_level = 6
+    when 'COMME_NEUF', 'LIKE_NEW', 'MINT'
+      assign grade_level = 5
+    when 'TRES_BON', 'VERY_GOOD', 'NEAR_MINT'
+      assign grade_level = 4
+    when 'BON', 'GOOD'
+      assign grade_level = 3
+    when 'ACCEPTABLE', 'FAIR', 'POOR'
+      assign grade_level = 2
+    when 'HS', 'FOR_PARTS'
+      assign grade_level = 1
+  endcase
+%}
+<section class="product-page wrap section-space"><nav class="breadcrumbs" aria-label="Fil d’Ariane"><a href="{{ routes.root_url }}">Accueil</a><span aria-hidden="true">/</span><a href="{{ routes.all_products_collection_url }}">La collection</a><span aria-hidden="true">/</span><span>{{ product.title | escape }}</span></nav>
+  <div class="product-layout"><div class="product-gallery"><div class="main-image-wrap"><span class="gallery-counter pixel">L’OBJET SOUS TOUTES SES COUTURES</span>{% if product.featured_image %}<button class="gallery-zoom" type="button" aria-label="Agrandir la photo" data-zoom-image="{{ product.featured_image | image_url: width: 2000 }}">{{ product.featured_image | image_url: width: 1200 | image_tag: widths: '480, 750, 1000, 1200', sizes: '(min-width: 900px) 50vw, 100vw', loading: 'eager', fetchpriority: 'high', id: 'main-product-image', alt: product.featured_image.alt }}<span class="zoom-icon">{% render 'icon', name: 'zoom' %}</span></button>{% else %}{{ 'product-1' | placeholder_svg_tag: 'placeholder' }}{% endif %}</div>
+    {% if product.images.size > 1 %}<div class="gallery-thumbs" aria-label="Photos du produit">{% for image in product.images %}<button type="button" class="gallery-thumb" data-gallery-src="{{ image | image_url: width: 1200 }}" data-gallery-zoom="{{ image | image_url: width: 2000 }}" data-gallery-alt="{{ image.alt | escape }}" aria-label="Afficher la photo {{ forloop.index }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ image | image_url: width: 160 | image_tag: loading: 'lazy', widths: '80, 160', sizes: '80px', alt: image.alt }}</button>{% endfor %}</div>{% endif %}<p class="photo-note">Les photos font partie de la description de l’état.</p>
+  </div><div class="product-info"><p class="eyebrow purple">{{ platform | escape }}{% if year %} <span aria-hidden="true">/</span> {{ year }}{% endif %}</p><div class="product-title-line"><h1>{{ product.title | escape }}</h1><img class="living-sprite{% unless product.available %} sleeping{% endunless %}" src="{{ 'sprite.svg' | asset_url }}" width="44" height="44" alt=""></div><div class="product-availability"><span class="badge">{% render 'condition-label', grade: grade %}</span><span>{% if product.available %}<i class="stock-dot"></i> Une seule pièce disponible{% else %}Vendu · Cette pièce a trouvé sa collection{% endif %}</span></div><div class="product-price">{{ product.price | money }}<span>{{ cart.currency.iso_code | default: shop.currency }} · {% if cart.taxes_included %}Taxes incluses{% else %}Taxes calculées au paiement{% endif %}</span></div>
+  {% form 'product', product, class: 'product-form' %}<input type="hidden" name="id" value="{{ variant.id }}"><input type="hidden" name="quantity" value="1"><input type="hidden" name="properties[État]" value="{% render 'condition-label', grade: grade %}"><button class="button button-purple add-button" type="submit" name="add"{% unless product.available %} disabled{% endunless %}>{% render 'icon', name: 'bag' %}<span>{% if product.available %}Ajouter à mon inventaire{% else %}Cette pièce est vendue{% endif %}</span>{% if product.available %}{% render 'icon', name: 'arrow' %}{% endif %}</button><p class="form-error" role="alert" hidden></p>{% endform %}
+  <p class="shipping-note">{% render 'icon', name: 'box' %} Frais de livraison calculés avant le paiement.{% if shop.shipping_policy %} <a href="{{ shop.shipping_policy.url }}">Voir les conditions</a>{% endif %}</p>
+  <section class="expertise" aria-labelledby="expertise-title"><div class="expertise-header"><h2 id="expertise-title">{% render 'icon', name: 'search' %} La fiche d’expertise</h2><span class="pixel">ITEM DATA</span></div><div class="expertise-body"><div class="grade-title"><strong>État de la pièce</strong><span>{% render 'condition-label', grade: grade %}</span></div><div class="condition-meter" role="img" aria-label="État : {% render 'condition-label', grade: grade %}, niveau {{ grade_level }} sur 6">{% for i in (1..6) %}<span{% if i <= grade_level %} class="filled"{% endif %}></span>{% endfor %}</div><div class="grade-scale"><span>Pour pièces</span><span>Neuf</span></div>{% if retro.etat_justification.value %}<p>{{ retro.etat_justification.value | escape }}</p>{% endif %}<details open><summary>Ce qu’il faut savoir {% render 'icon', name: 'chevron' %}</summary>{% if defects.size > 0 %}<ul class="defect-list">{% for defect in defects %}<li>{{ defect | escape }}</li>{% endfor %}</ul>{% else %}<p class="muted">Aucun défaut renseigné. Consultez les photos et contactez-nous si besoin.</p>{% endif %}<dl class="included-list"><div><dt>Boîte</dt><dd>{% if custom.has_box.value == true %}Incluse{% elsif custom.has_box.value == false %}Non incluse{% else %}Non renseigné{% endif %}</dd></div><div><dt>Notice</dt><dd>{% if custom.has_manual.value == true %}Incluse{% elsif custom.has_manual.value == false %}Non incluse{% else %}Non renseigné{% endif %}</dd></div><div><dt>Référence</dt><dd>{{ variant.sku | default: 'Non renseignée' | escape }}</dd></div></dl></details>
+  {% if comparable_count > 0 and market_low != blank and market_high != blank %}<div class="market-price"><p class="pixel">LE PRIX, EN TOUTE TRANSPARENCE</p><strong>{{ market_low | times: 100 | money }} – {{ market_high | times: 100 | money }}</strong><p>Fourchette de marché estimée d’après {{ comparable_count }} comparable{% unless comparable_count == 1 %}s{% endunless %}{% if estimated_at %}, le {{ estimated_at | date: '%d/%m/%Y' }}{% endif %}. Les annonces ne sont pas toutes des ventes conclues.</p>{% if market.references.size > 0 %}<details><summary>Voir les sources {% render 'icon', name: 'chevron' %}</summary><ul>{% for reference in market.references %}{% assign source_prefix = reference.url | slice: 0, 8 %}{% if source_prefix == 'https://' %}<li><a href="{{ reference.url | escape }}" target="_blank" rel="noopener noreferrer">{{ reference.source | escape }} — {{ reference.title | escape }}</a></li>{% endif %}{% endfor %}</ul></details>{% endif %}</div>{% endif %}<p class="ai-note">L’IA peut aider à estimer l’état et le prix. Les photos et les défauts décrits restent vos meilleurs repères.</p></div></section>
+  <details class="product-description" open><summary>Son histoire {% render 'icon', name: 'chevron' %}</summary><div class="prose">{{ product.description }}</div></details><details class="product-description"><summary>Livraison & retours {% render 'icon', name: 'chevron' %}</summary><p>Les frais et les options de livraison sont présentés au paiement.</p>{% if shop.refund_policy %}<a href="{{ shop.refund_policy.url }}">Consulter la politique de retour</a>{% else %}<p>Contactez-nous pour les modalités de retour.</p>{% endif %}</details>
+  </div></div>
+</section>
+<dialog id="image-zoom" class="image-zoom" aria-label="Photo agrandie"><button class="icon-button" type="button" data-close-dialog aria-label="Fermer la photo">{% render 'icon', name: 'close' %}</button><img src="{{ product.featured_image | image_url: width: 2000 }}" width="1600" height="1600" alt="{{ product.featured_image.alt | escape }}" loading="lazy"></dialog>
+{% render 'product-jsonld', product: product, grade: grade_upper %}
+{% schema %}{"name":"Produit et expertise","settings":[]}{% endschema %}

@@ -1,0 +1,16 @@
+<div class="announcement"><span class="pixel">UNE NOUVELLE PARTIE COMMENCE.</span><span>{{ section.settings.announcement | escape }}</span><span class="announcement-star" aria-hidden="true">✦</span></div>
+<header class="site-header">
+  <div class="header-main wrap">
+    <a class="brand" href="{{ routes.root_url }}" aria-label="{{ shop.name | escape }} — accueil"><img src="{{ 'sprite.svg' | asset_url }}" width="38" height="38" alt=""><span>{{ settings.brand_name | default: 'DIE.' | escape }}<small>MARKETPLACE</small></span></a>
+    <nav class="desktop-nav" aria-label="Navigation principale">
+      {% if section.settings.menu != blank %}{% for link in section.settings.menu.links %}<a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>{% endfor %}
+      {% else %}<a href="{{ routes.all_products_collection_url }}?sort_by=created-descending">Les nouveautés <span class="nav-dot"></span></a><a href="{{ routes.all_products_collection_url }}">La collection</a><a href="{{ routes.root_url }}pages/notre-histoire">Notre histoire</a>{% endif %}
+    </nav>
+    <div class="header-actions"><a class="icon-button search-toggle" href="{{ routes.search_url }}" aria-label="Rechercher">{% render 'icon', name: 'search' %}</a><button class="cart-toggle" type="button" data-open-cart aria-haspopup="dialog" aria-controls="cart-drawer">{% render 'icon', name: 'bag' %}<span class="cart-label">Mon inventaire</span><span class="cart-count" data-cart-count>{{ cart.item_count }}</span></button><button class="icon-button mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Ouvrir le menu">{% render 'icon', name: 'menu' %}</button></div>
+  </div>
+  <div class="header-bottom wrap"><p class="header-caption"><span aria-hidden="true">✳</span> LES OBJETS ONT ENCORE DES HISTOIRES À VIVRE.</p><form class="header-search" action="{{ routes.search_url }}" method="get" role="search" data-predictive><label class="sr-only" for="header-query">Chercher une pépite</label>{% render 'icon', name: 'search' %}<input id="header-query" type="search" name="q" value="{{ search.terms | escape }}" placeholder="Une console, une époque, un souvenir…" autocomplete="off" aria-controls="search-suggestions" aria-expanded="false"><input type="hidden" name="type" value="product"><button type="submit" class="search-submit" aria-label="Lancer la recherche">{% render 'icon', name: 'arrow' %}</button><div id="search-suggestions" class="search-suggestions" hidden></div></form></div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Navigation mobile" hidden>{% if section.settings.menu != blank %}{% for link in section.settings.menu.links %}<a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>{% endfor %}{% else %}<a href="{{ routes.all_products_collection_url }}?sort_by=created-descending">Les nouveautés</a><a href="{{ routes.all_products_collection_url }}">Toute la collection</a><a href="{{ routes.root_url }}pages/notre-histoire">Notre histoire</a>{% endif %}</nav>
+</header>
+{% schema %}
+{"name":"En-tête","settings":[{"type":"text","id":"announcement","label":"Annonce","default":"Des pièces singulières. Pas des produits à la chaîne."},{"type":"link_list","id":"menu","label":"Menu principal"}]}
+{% endschema %}

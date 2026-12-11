@@ -1,0 +1,13 @@
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"Product",
+  "name":{{ product.title | json }},
+  "url":{{ canonical_url | json }},
+  "description":{{ product.description | strip_html | json }},
+  "sku":{{ product.selected_or_first_available_variant.sku | json }},
+  "brand":{"@type":"Brand","name":{{ product.vendor | json }}},
+  {% if product.featured_image %}"image":[{{ product.featured_image | image_url: width: 1200 | prepend: 'https:' | json }}],{% endif %}
+  "offers":{"@type":"Offer","url":{{ canonical_url | json }},"priceCurrency":{{ cart.currency.iso_code | default: shop.currency | json }},"price":{{ product.price | divided_by: 100.0 | json }},"availability":"https://schema.org/{% if product.available %}InStock{% else %}OutOfStock{% endif %}","itemCondition":"https://schema.org/{% if grade == 'NEW' or grade == 'NEUF' or grade == 'SEALED' %}NewCondition{% else %}UsedCondition{% endif %}"}
+}
+</script>

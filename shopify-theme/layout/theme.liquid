@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="{{ settings.color_primary }}">
+    <title>{{ page_title | escape }}{% unless page_title contains shop.name %} — {{ shop.name | escape }}{% endunless %}{% if current_page > 1 %} — Page {{ current_page }}{% endif %}</title>
+    {% if page_description %}<meta name="description" content="{{ page_description | escape }}">{% endif %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% render 'social-meta' %}
+    <link rel="icon" type="image/svg+xml" href="{{ 'sprite.svg' | asset_url }}">
+    {{ 'dm-sans.ttf' | asset_url | preload_tag: as: 'font', type: 'font/ttf', crossorigin: 'anonymous' }}
+    {{ 'theme.css' | asset_url | stylesheet_tag }}
+    <style>:root { --purple: {{ settings.color_primary }}; --cream: {{ settings.color_background }}; --lime: {{ settings.color_accent }}; }</style>
+    <noscript><style>@media(max-width:800px){.filters{display:block!important;position:static!important;width:100%}.filter-toggle,.filter-close,.mobile-menu-toggle{display:none!important}.mobile-menu[hidden]{display:block!important}}</style></noscript>
+    {{ content_for_header }}
+    <script src="{{ 'theme.js' | asset_url }}" defer="defer"></script>
+  </head>
+  <body data-root="{{ routes.root_url }}" data-currency="{{ cart.currency.iso_code | default: shop.currency }}">
+    <a class="skip-link" href="#MainContent">Aller au contenu</a>
+    {% section 'header' %}
+    <main id="MainContent" tabindex="-1">{{ content_for_layout }}</main>
+    {% section 'footer' %}
+    {% render 'cart-drawer' %}
+    <p id="store-status" class="sr-only" role="status" aria-live="polite"></p>
+  </body>
+</html>

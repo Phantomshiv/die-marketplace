@@ -1,0 +1,14 @@
+{
+  "name": "die-marketplace-theme-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node preview.mjs",
+    "check": "shopify theme check --path ../shopify-theme --fail-level error",
+    "test": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "@shopify/cli": "3.85.4",
+    "liquidjs": "10.31.0"
+  }
+}

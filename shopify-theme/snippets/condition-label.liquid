@@ -1,0 +1,10 @@
+{%- assign grade = grade | upcase -%}
+{%- case grade -%}
+  {%- when 'NEUF', 'NEW', 'SEALED' -%}Neuf
+  {%- when 'COMME_NEUF', 'LIKE_NEW', 'MINT' -%}Comme neuf
+  {%- when 'TRES_BON', 'VERY_GOOD', 'NEAR_MINT' -%}Très bon état
+  {%- when 'BON', 'GOOD' -%}Bon état
+  {%- when 'ACCEPTABLE', 'FAIR', 'POOR' -%}État d’usage
+  {%- when 'HS', 'FOR_PARTS' -%}Pour pièces
+  {%- else -%}État à préciser
+{%- endcase -%}
