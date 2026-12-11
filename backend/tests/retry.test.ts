@@ -15,14 +15,20 @@ describe("withRetry", () => {
   });
 
   it("ne réessaie pas une erreur 4xx définitive", async () => {
-    const operation = vi.fn<() => Promise<string>>().mockRejectedValue(new HttpError(400, "t", ""));
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new HttpError(400, "t", ""));
     await expect(withRetry(operation, noSleep)).rejects.toThrow(HttpError);
     expect(operation).toHaveBeenCalledTimes(1);
   });
 
   it("abandonne après le nombre de tentatives prévu", async () => {
-    const operation = vi.fn<() => Promise<string>>().mockRejectedValue(new HttpError(500, "t", ""));
-    await expect(withRetry(operation, { ...noSleep, retries: 2 })).rejects.toThrow(HttpError);
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new HttpError(500, "t", ""));
+    await expect(
+      withRetry(operation, { ...noSleep, retries: 2 }),
+    ).rejects.toThrow(HttpError);
     expect(operation).toHaveBeenCalledTimes(3);
   });
 
@@ -44,7 +50,10 @@ describe("request", () => {
   it("transforme une réponse non 2xx en HttpError avec Retry-After", async () => {
     const fetchImpl = vi.fn(
       async () =>
-        new Response("trop de requêtes", { status: 429, headers: { "retry-after": "3" } }),
+        new Response("trop de requêtes", {
+          status: 429,
+          headers: { "retry-after": "3" },
+        }),
     );
     const error = await request(
       "https://exemple.test",

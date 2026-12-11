@@ -13,7 +13,11 @@ export interface DriveClient {
   download(fileId: string): Promise<Buffer>;
   move(fileId: string, fromFolderId: string, toFolderId: string): Promise<void>;
   createFolder(name: string, parentId: string): Promise<DriveFile>;
-  createTextFile(name: string, content: string, parentId: string): Promise<DriveFile>;
+  createTextFile(
+    name: string,
+    content: string,
+    parentId: string,
+  ): Promise<DriveFile>;
 }
 
 export function isFolder(file: DriveFile): boolean {

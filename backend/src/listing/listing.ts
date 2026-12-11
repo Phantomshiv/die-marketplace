@@ -1,5 +1,11 @@
 import { ownerTag } from "../shopify/collections.js";
-import type { Condition, ListingContent, PriceEstimate, VisionAnalysis } from "../domain.js";
+import type {
+  Condition,
+  ItemKind,
+  ListingContent,
+  PriceEstimate,
+  VisionAnalysis,
+} from "../domain.js";
 
 export const CONDITION_LABELS: Record<Condition, string> = {
   MINT: "Neuf / Mint",
@@ -9,7 +15,11 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   POOR: "Pour pièces",
 };
 
-export const PRODUCT_TYPE = "Figurine G.I. Joe";
+export const PRODUCT_TYPES: Record<ItemKind, string> = {
+  FIGURINE: "Figurine G.I. Joe",
+  VEHICULE: "Véhicule G.I. Joe",
+  PLAYSET: "Playset G.I. Joe",
+};
 
 export function escapeHtml(text: string): string {
   return text
@@ -21,7 +31,9 @@ export function escapeHtml(text: string): string {
 }
 
 export function formatPrice(amount: number, currency: string): string {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(amount);
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(
+    amount,
+  );
 }
 
 function yesNo(value: boolean): string {
@@ -29,7 +41,10 @@ function yesNo(value: boolean): string {
 }
 
 /** Description HTML : texte du LLM (échappé), puis sections transparence sur l'état et sur le prix. */
-export function buildDescriptionHtml(analysis: VisionAnalysis, estimate: PriceEstimate): string {
+export function buildDescriptionHtml(
+  analysis: VisionAnalysis,
+  estimate: PriceEstimate,
+): string {
   const paragraphs = analysis.description
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
@@ -54,7 +69,7 @@ export function buildDescriptionHtml(analysis: VisionAnalysis, estimate: PriceEs
     ...(estimate.confidence === "ok"
       ? [
           "<h3>Notre estimation</h3>",
-          `<p>Prix relevés sur ${estimate.sampleSize} figurines identiques, dans le même conditionnement : de ` +
+          `<p>Prix relevés sur ${estimate.sampleSize} exemplaires identiques, dans le même conditionnement : de ` +
             `${formatPrice(estimate.low, estimate.currency)} à ${formatPrice(estimate.high, estimate.currency)}, ` +
             `médiane ${formatPrice(estimate.median, estimate.currency)}.</p>`,
         ]
@@ -88,7 +103,7 @@ export function buildListing(
     title: analysis.titre_seo,
     descriptionHtml: buildDescriptionHtml(analysis, estimate),
     vendor: analysis.marque_licence || "Hasbro",
-    productType: PRODUCT_TYPE,
+    productType: PRODUCT_TYPES[analysis.type_objet],
     tags: [...new Set(tags)],
     ...(owner ? { owner } : {}),
   };

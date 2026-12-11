@@ -66,6 +66,7 @@ export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
       .trim();
   return {
     query: analysis.requete_marche,
+    kind: analysis.type_objet,
     character,
     version: analysis.version,
     year: analysis.annee_estimee,
@@ -76,13 +77,19 @@ export function pricingTarget(analysis: VisionAnalysis): PricingTarget {
   };
 }
 
-type Step = "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
+type Step =
+  "téléchargement" | "vision" | "pricing" | "shopify" | "notification";
 
 function toError(value: unknown): Error {
   return value instanceof Error ? value : new Error(String(value));
 }
 
-export function formatErrorLog(item: InboxItem, step: Step, error: Error, date: Date): string {
+export function formatErrorLog(
+  item: InboxItem,
+  step: Step,
+  error: Error,
+  date: Date,
+): string {
   return [
     `Date : ${date.toISOString()}`,
     `Élément : ${item.name} (${item.id})`,
@@ -107,9 +114,9 @@ export async function analyzeItem(
 
   onStep("vision");
   const analysis = await deps.vision.analyze(images);
-  if (!analysis.est_figurine_gi_joe) {
+  if (!analysis.est_gi_joe) {
     throw new Error(
-      `« ${analysis.nom_objet} » n'est pas une figurine G.I. Joe : la boutique n'accepte que des figurines G.I. Joe.`,
+      `« ${analysis.nom_objet} » n'est pas un article G.I. Joe accepté : la boutique ne prend que des figurines, véhicules et playsets G.I. Joe entiers.`,
     );
   }
 
@@ -158,7 +165,9 @@ export async function analyzeItem(
         await deps.collections.ensure(spec);
       } catch (cause) {
         // Le brouillon existe : la collection sera retentée à la prochaine figurine concernée.
-        deps.logger?.error(`Collection « ${spec.title} » non créée : ${toError(cause).message}`);
+        deps.logger?.error(
+          `Collection « ${spec.title} » non créée : ${toError(cause).message}`,
+        );
       }
     }
   }
@@ -189,7 +198,10 @@ export async function analyzeItem(
 }
 
 /** Traite un élément et l'archive dans Traités ou, avec un log `.txt`, dans Erreurs. */
-export async function processItem(deps: PipelineDeps, item: InboxItem): Promise<ItemOutcome> {
+export async function processItem(
+  deps: PipelineDeps,
+  item: InboxItem,
+): Promise<ItemOutcome> {
   let step: Step = "téléchargement";
   try {
     const result = await analyzeItem(deps, item, (current) => {
@@ -200,9 +212,16 @@ export async function processItem(deps: PipelineDeps, item: InboxItem): Promise<
     return { status: "processed", item, result };
   } catch (cause) {
     const error = toError(cause);
-    deps.logger?.error(`« ${item.name} » en échec (${step}) : ${error.message}`);
+    deps.logger?.error(
+      `« ${item.name} » en échec (${step}) : ${error.message}`,
+    );
     try {
-      const log = formatErrorLog(item, step, error, (deps.now ?? (() => new Date()))());
+      const log = formatErrorLog(
+        item,
+        step,
+        error,
+        (deps.now ?? (() => new Date()))(),
+      );
       await archiveFailed(deps.drive, deps.folders, item, log);
     } catch (archiveError) {
       deps.logger?.error(

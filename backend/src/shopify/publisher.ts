@@ -101,7 +101,11 @@ interface ProductNode {
 
 function suggestedPrice(node: ProductNode): number | undefined {
   try {
-    const value = (JSON.parse(node.marketComps?.value ?? "{}") as { suggested_price?: unknown }).suggested_price;
+    const value = (
+      JSON.parse(node.marketComps?.value ?? "{}") as {
+        suggested_price?: unknown;
+      }
+    ).suggested_price;
     return typeof value === "number" && value > 0 ? value : undefined;
   } catch {
     return undefined;
@@ -115,7 +119,9 @@ export interface ShopifyPublisherOptions {
 
 const ONLINE_STORE = /online store|boutique en ligne/i;
 
-export async function findOnlineStorePublicationId(shopify: ShopifyGraphql): Promise<string> {
+export async function findOnlineStorePublicationId(
+  shopify: ShopifyGraphql,
+): Promise<string> {
   const data = await shopify.query<{
     publications: {
       nodes: { id: string; catalog: { title: string } | null }[];

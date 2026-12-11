@@ -21,7 +21,8 @@ export class GoogleAuth implements AccessTokenProvider {
 
   async getAccessToken(): Promise<string> {
     const now = (this.options.now ?? Date.now)();
-    if (this.cached && this.cached.expiresAt - 60_000 > now) return this.cached.token;
+    if (this.cached && this.cached.expiresAt - 60_000 > now)
+      return this.cached.token;
     this.pending ??= this.refresh().finally(() => {
       this.pending = undefined;
     });
@@ -30,7 +31,10 @@ export class GoogleAuth implements AccessTokenProvider {
 
   private async refresh(): Promise<string> {
     const { clientId, clientSecret, refreshToken, fetchImpl } = this.options;
-    const body = await requestJson<{ access_token: string; expires_in: number }>(
+    const body = await requestJson<{
+      access_token: string;
+      expires_in: number;
+    }>(
       "https://oauth2.googleapis.com/token",
       {
         method: "POST",

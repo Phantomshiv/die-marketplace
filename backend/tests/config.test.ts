@@ -38,7 +38,12 @@ describe("loadConfig", () => {
   });
 
   it("convertit les nombres et traite les chaînes vides comme absentes", () => {
-    const config = loadConfig({ ...validEnv, PORT: "8080", EBAY_CLIENT_ID: "", LLM_MODEL: " " });
+    const config = loadConfig({
+      ...validEnv,
+      PORT: "8080",
+      EBAY_CLIENT_ID: "",
+      LLM_MODEL: " ",
+    });
     expect(config.PORT).toBe(8080);
     expect(config.EBAY_CLIENT_ID).toBeUndefined();
     expect(config.LLM_MODEL).toBeUndefined();
@@ -55,17 +60,24 @@ describe("loadConfig", () => {
 
   it("refuse un domaine Shopify qui n'est pas en .myshopify.com", () => {
     expect(
-      issuesOf({ ...validEnv, SHOPIFY_STORE_DOMAIN: "https://shop.example.com" }),
+      issuesOf({
+        ...validEnv,
+        SHOPIFY_STORE_DOMAIN: "https://shop.example.com",
+      }),
     ).toHaveLength(1);
   });
 
   it("exige la clé du fournisseur LLM sélectionné", () => {
     const issues = issuesOf({ ...validEnv, LLM_PROVIDER: "anthropic" });
-    expect(issues).toEqual(["ANTHROPIC_API_KEY : requis quand LLM_PROVIDER=anthropic"]);
+    expect(issues).toEqual([
+      "ANTHROPIC_API_KEY : requis quand LLM_PROVIDER=anthropic",
+    ]);
   });
 
   it("exige au moins une source de prix et une paire eBay complète", () => {
-    expect(issuesOf({ ...validEnv, SERPAPI_API_KEY: undefined })).toHaveLength(1);
+    expect(issuesOf({ ...validEnv, SERPAPI_API_KEY: undefined })).toHaveLength(
+      1,
+    );
     expect(issuesOf({ ...validEnv, EBAY_CLIENT_ID: "id" })).toHaveLength(1);
   });
 

@@ -13,10 +13,23 @@ import { ShopifyHeroStore } from "../src/shopify/hero.js";
 import { ShopifyProductPublisher } from "../src/shopify/publisher.js";
 import { SAMPLE_ANALYSIS, sampleComparables } from "../src/testing/fakes.js";
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const estimate = computeEstimate(sampleComparables().slice(0, 6), "NEAR_MINT", "EUR");
-const listing = buildListing(SAMPLE_ANALYSIS, estimate, "JOE-1985-SNKEYESV2-NM-0A42");
-const image = { filename: "face.png", mimeType: "image/png", data: Buffer.from("png") };
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+const estimate = computeEstimate(
+  sampleComparables().slice(0, 6),
+  "NEAR_MINT",
+  "EUR",
+);
+const listing = buildListing(
+  SAMPLE_ANALYSIS,
+  estimate,
+  "JOE-1985-SNKEYESV2-NM-0A42",
+);
+const image = {
+  filename: "face.png",
+  mimeType: "image/png",
+  data: Buffer.from("png"),
+};
 
 /** Faux serveur Shopify : répond selon le nom de l'opération GraphQL. */
 function fakeShopify(overrides: Record<string, unknown> = {}) {
@@ -24,7 +37,9 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
   const uploads: string[] = [];
   const responses: Record<string, unknown> = {
     FindBySource: { shop: { currencyCode: "EUR" }, products: { nodes: [] } },
-    FirstLocation: { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } },
+    FirstLocation: {
+      locations: { nodes: [{ id: "gid://shopify/Location/1" }] },
+    },
     StagedUploads: {
       stagedUploadsCreate: {
         stagedTargets: [
@@ -45,7 +60,12 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
     },
     Publications: {
       publications: {
-        nodes: [{ id: "gid://shopify/Publication/1", catalog: { title: "Online Store" } }],
+        nodes: [
+          {
+            id: "gid://shopify/Publication/1",
+            catalog: { title: "Online Store" },
+          },
+        ],
       },
     },
     Publish: { publishablePublish: { userErrors: [] } },
@@ -82,12 +102,21 @@ function fakeShopify(overrides: Record<string, unknown> = {}) {
 describe("ShopifyClient", () => {
   it("obtient un jeton par client credentials et le réutilise", async () => {
     const { client, fetchImpl } = fakeShopify();
-    await client.query("query FirstLocation { locations(first: 1) { nodes { id } } }");
-    await client.query("query FirstLocation { locations(first: 1) { nodes { id } } }");
+    await client.query(
+      "query FirstLocation { locations(first: 1) { nodes { id } } }",
+    );
+    await client.query(
+      "query FirstLocation { locations(first: 1) { nodes { id } } }",
+    );
 
-    const tokenCalls = fetchImpl.mock.calls.filter(([url]) => String(url).includes("oauth"));
+    const tokenCalls = fetchImpl.mock.calls.filter(([url]) =>
+      String(url).includes("oauth"),
+    );
     expect(tokenCalls).toHaveLength(1);
-    const headers = fetchImpl.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    const headers = fetchImpl.mock.calls[1]?.[1]?.headers as Record<
+      string,
+      string
+    >;
     expect(headers["X-Shopify-Access-Token"]).toBe("jeton-de-test");
   });
 
@@ -96,7 +125,9 @@ describe("ShopifyClient", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(json({ access_token: "t", expires_in: 86399 }))
       .mockResolvedValueOnce(
-        json({ errors: [{ message: "Throttled", extensions: { code: "THROTTLED" } }] }),
+        json({
+          errors: [{ message: "Throttled", extensions: { code: "THROTTLED" } }],
+        }),
       )
       .mockResolvedValueOnce(json({ data: { ok: true } }));
     const client = new ShopifyClient({
@@ -122,7 +153,9 @@ describe("ShopifyClient", () => {
       apiVersion: "2026-10",
       fetchImpl,
     });
-    await expect(client.query("query Q { ok }")).rejects.toThrow(ShopifyGraphqlError);
+    await expect(client.query("query Q { ok }")).rejects.toThrow(
+      ShopifyGraphqlError,
+    );
   });
 });
 
@@ -137,7 +170,9 @@ describe("ShopifyDraftCreator", () => {
 
   it("téléverse les images puis crée un produit DRAFT avec prix, SKU, stock et metafields", async () => {
     const { client, operations, uploads, fetchImpl } = fakeShopify();
-    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
+    const draft = await new ShopifyDraftCreator(client, {
+      fetchImpl,
+    }).createDraft(input);
 
     expect(draft).toEqual({
       id: "gid://shopify/Product/42",
@@ -151,12 +186,18 @@ describe("ShopifyDraftCreator", () => {
       id: "gid://shopify/Product/42",
       input: [{ publicationId: "gid://shopify/Publication/1" }],
     });
-    const product = operations.find((o) => o.name === "CreateDraft")?.variables.input;
+    const product = operations.find((o) => o.name === "CreateDraft")?.variables
+      .input;
     expect(product).toMatchObject({
       status: "DRAFT",
       title: listing.title,
       tags: expect.arrayContaining(["drive-drive123"]),
-      files: [{ originalSource: "https://upload.test/bucket/face.png", contentType: "IMAGE" }],
+      files: [
+        {
+          originalSource: "https://upload.test/bucket/face.png",
+          contentType: "IMAGE",
+        },
+      ],
       variants: [
         {
           price: "74.00",
@@ -164,7 +205,11 @@ describe("ShopifyDraftCreator", () => {
           inventoryPolicy: "DENY",
           inventoryItem: { tracked: true },
           inventoryQuantities: [
-            { locationId: "gid://shopify/Location/1", name: "available", quantity: 1 },
+            {
+              locationId: "gid://shopify/Location/1",
+              name: "available",
+              quantity: 1,
+            },
           ],
         },
       ],
@@ -173,16 +218,22 @@ describe("ShopifyDraftCreator", () => {
 
   it("garde le brouillon et signale l'échec quand le rattachement au canal échoue", async () => {
     const { client, fetchImpl } = fakeShopify({
-      Publish: { publishablePublish: { userErrors: [{ message: "Canal indisponible" }] } },
+      Publish: {
+        publishablePublish: { userErrors: [{ message: "Canal indisponible" }] },
+      },
     });
-    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
+    const draft = await new ShopifyDraftCreator(client, {
+      fetchImpl,
+    }).createDraft(input);
     expect(draft.created).toBe(true);
     expect(draft.warning).toContain("Canal indisponible");
   });
 
   it("ne rattache pas au canal un brouillon sans prix", async () => {
     const { client, operations, fetchImpl } = fakeShopify();
-    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft({
+    const draft = await new ShopifyDraftCreator(client, {
+      fetchImpl,
+    }).createDraft({
       ...input,
       estimate: { ...input.estimate, confidence: "low", suggestedPrice: null },
     });
@@ -195,13 +246,24 @@ describe("ShopifyDraftCreator", () => {
       FindBySource: {
         shop: { currencyCode: "EUR" },
         products: {
-          nodes: [{ id: "gid://shopify/Product/7", handle: "deja", tags: ["drive-drive123"] }],
+          nodes: [
+            {
+              id: "gid://shopify/Product/7",
+              handle: "deja",
+              tags: ["drive-drive123"],
+            },
+          ],
         },
       },
     });
-    const draft = await new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input);
+    const draft = await new ShopifyDraftCreator(client, {
+      fetchImpl,
+    }).createDraft(input);
 
-    expect(draft).toMatchObject({ id: "gid://shopify/Product/7", created: false });
+    expect(draft).toMatchObject({
+      id: "gid://shopify/Product/7",
+      created: false,
+    });
     // Un produit existant n'est pas remis sur le canal : il a pu en être retiré volontairement.
     expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
     expect(operations[0]?.variables).toEqual({ query: 'tag:"drive-drive123"' });
@@ -211,9 +273,9 @@ describe("ShopifyDraftCreator", () => {
     const { client, operations, fetchImpl } = fakeShopify({
       FindBySource: { shop: { currencyCode: "USD" }, products: { nodes: [] } },
     });
-    await expect(new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input)).rejects.toThrow(
-      "La boutique Shopify est en USD",
-    );
+    await expect(
+      new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input),
+    ).rejects.toThrow("La boutique Shopify est en USD");
     expect(operations.map((o) => o.name)).toEqual(["FindBySource"]);
   });
 
@@ -227,9 +289,9 @@ describe("ShopifyDraftCreator", () => {
       }
       return original(input, init);
     });
-    await expect(new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input)).rejects.toThrow(
-      "502",
-    );
+    await expect(
+      new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input),
+    ).rejects.toThrow("502");
     expect(operations.filter((o) => o.name === "CreateDraft")).toHaveLength(1);
   });
 
@@ -242,9 +304,9 @@ describe("ShopifyDraftCreator", () => {
         },
       },
     });
-    await expect(new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input)).rejects.toThrow(
-      "Titre trop long",
-    );
+    await expect(
+      new ShopifyDraftCreator(client, { fetchImpl }).createDraft(input),
+    ).rejects.toThrow("Titre trop long");
   });
 });
 
@@ -268,21 +330,36 @@ describe("buildMetafields", () => {
 });
 
 describe("ShopifyProductPublisher", () => {
-  const product = { id: "gid://shopify/Product/42", title: "Game Boy", onlineStoreUrl: null };
-  function graphql(publications: { id: string; catalog: { title: string } | null }[]) {
-    const operations: { name: string; variables: Record<string, unknown> | undefined }[] = [];
+  const product = {
+    id: "gid://shopify/Product/42",
+    title: "Game Boy",
+    onlineStoreUrl: null,
+  };
+  function graphql(
+    publications: { id: string; catalog: { title: string } | null }[],
+  ) {
+    const operations: {
+      name: string;
+      variables: Record<string, unknown> | undefined;
+    }[] = [];
     const responses: Record<string, unknown> = {
       Publications: { publications: { nodes: publications } },
       Publish: { publishablePublish: { userErrors: [] } },
       SetStatus: {
-        productUpdate: { product: { ...product, status: "ACTIVE" }, userErrors: [] },
+        productUpdate: {
+          product: { ...product, status: "ACTIVE" },
+          userErrors: [],
+        },
       },
     };
     return {
       operations,
       shopify: {
         storeDomain: "boutique-test.myshopify.com",
-        async query<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+        async query<T>(
+          query: string,
+          variables?: Record<string, unknown>,
+        ): Promise<T> {
           const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? "";
           operations.push({ name, variables });
           return responses[name] as T;
@@ -293,13 +370,22 @@ describe("ShopifyProductPublisher", () => {
 
   it("publie sur la Boutique en ligne puis passe le produit en ACTIVE", async () => {
     const { shopify, operations } = graphql([
-      { id: "gid://shopify/Publication/1", catalog: { title: "Point of Sale" } },
+      {
+        id: "gid://shopify/Publication/1",
+        catalog: { title: "Point of Sale" },
+      },
       { id: "gid://shopify/Publication/2", catalog: { title: "Online Store" } },
     ]);
-    const summary = await new ShopifyProductPublisher(shopify).publish(product.id);
+    const summary = await new ShopifyProductPublisher(shopify).publish(
+      product.id,
+    );
 
     expect(summary.status).toBe("ACTIVE");
-    expect(operations.map((op) => op.name)).toEqual(["Publications", "Publish", "SetStatus"]);
+    expect(operations.map((op) => op.name)).toEqual([
+      "Publications",
+      "Publish",
+      "SetStatus",
+    ]);
     expect(operations[1]?.variables).toEqual({
       id: product.id,
       input: [{ publicationId: "gid://shopify/Publication/2" }],
@@ -308,11 +394,14 @@ describe("ShopifyProductPublisher", () => {
 
   it("ne publie pas sur un autre canal quand la Boutique en ligne est absente", async () => {
     const { shopify, operations } = graphql([
-      { id: "gid://shopify/Publication/1", catalog: { title: "Point of Sale" } },
+      {
+        id: "gid://shopify/Publication/1",
+        catalog: { title: "Point of Sale" },
+      },
     ]);
-    await expect(new ShopifyProductPublisher(shopify).publish(product.id)).rejects.toThrow(
-      "SHOPIFY_PUBLICATION_ID",
-    );
+    await expect(
+      new ShopifyProductPublisher(shopify).publish(product.id),
+    ).rejects.toThrow("SHOPIFY_PUBLICATION_ID");
     expect(operations.map((op) => op.name)).toEqual(["Publications"]);
   });
 });
@@ -401,7 +490,11 @@ describe("ShopifyCollections", () => {
       title: "Cobra",
       tag: "Cobra",
     });
-    expect(operations.map((op) => op.name)).toEqual(["FindCollection", "Publications", "Publish"]);
+    expect(operations.map((op) => op.name)).toEqual([
+      "FindCollection",
+      "Publications",
+      "Publish",
+    ]);
     expect(factionCollection("Autre")).toBeUndefined();
     expect(allFactionCollections()).toHaveLength(15);
   });

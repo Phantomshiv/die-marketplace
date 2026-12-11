@@ -55,7 +55,11 @@ function createPriceSources(config: AppConfig): PriceSource[] {
   const marketplaceId = config.EBAY_MARKETPLACE_ID;
   if (config.SERPAPI_API_KEY) {
     sources.push(
-      new SerpApiEbaySource({ apiKey: config.SERPAPI_API_KEY, marketplaceId, currency }),
+      new SerpApiEbaySource({
+        apiKey: config.SERPAPI_API_KEY,
+        marketplaceId,
+        currency,
+      }),
       new SerpApiShoppingSource({ apiKey: config.SERPAPI_API_KEY, currency }),
     );
   }
@@ -69,7 +73,9 @@ function createPriceSources(config: AppConfig): PriceSource[] {
       }),
     );
   }
-  sources.push(new OneStopJoeShopSource({ currency, rates: new EcbExchangeRates() }));
+  sources.push(
+    new OneStopJoeShopSource({ currency, rates: new EcbExchangeRates() }),
+  );
   return sources;
 }
 

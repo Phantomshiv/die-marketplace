@@ -17,7 +17,8 @@ import type {
 import type { VisionClient } from "../vision/client.js";
 
 export const SAMPLE_ANALYSIS: VisionAnalysis = {
-  est_figurine_gi_joe: true,
+  est_gi_joe: true,
+  type_objet: "FIGURINE",
   nom_objet: "Snake Eyes (v2)",
   personnage: "Snake Eyes",
   version: 2,
@@ -70,7 +71,9 @@ export function sampleComparables(): Comparable[] {
 export class FakeVision implements VisionClient {
   readonly calls: ProductImage[][] = [];
 
-  constructor(private readonly response: VisionAnalysis | Error = SAMPLE_ANALYSIS) {}
+  constructor(
+    private readonly response: VisionAnalysis | Error = SAMPLE_ANALYSIS,
+  ) {}
 
   async analyze(images: ProductImage[]): Promise<VisionAnalysis> {
     this.calls.push(images);
@@ -83,7 +86,9 @@ export class FakePriceSource implements PriceSource {
   readonly name = "Source simulée";
   readonly queries: string[] = [];
 
-  constructor(private readonly response: Comparable[] | Error = sampleComparables()) {}
+  constructor(
+    private readonly response: Comparable[] | Error = sampleComparables(),
+  ) {}
 
   async search(query: string): Promise<Comparable[]> {
     this.queries.push(query);
@@ -105,21 +110,32 @@ export class FakeJudge implements ComparableJudge {
     this.calls.push(titles);
     if (this.failure) throw this.failure;
     return titles.map((raw) => {
-      const title = raw.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+      const title = raw
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
+        .toLowerCase();
       const version = /\bv(\d+)\b/.exec(title)?.[1];
       return {
         type: /\blot de\b/.test(title)
           ? "LOT"
-          : /\b(pieces?|armes?|accessoires?|canon|cannon|casque|sac a dos)\b/.test(title)
+          : /\b(pieces?|armes?|accessoires?|canon|cannon|casque|sac a dos)\b/.test(
+                title,
+              )
             ? "PIECE_OU_ACCESSOIRE"
-            : /\b(vehicule|tiger cat|tiger fly|jeep|tank)\b/.test(title)
-              ? "VEHICULE"
-              : /\b(tasse|poster|t-shirt)\b/.test(title)
-                ? "AUTRE"
-                : "FIGURINE",
+            : /\b(playset|porte-avions|headquarters)\b/.test(title)
+              ? "PLAYSET"
+              : /\b(vehicule|vehicle|tiger cat|tiger fly|jeep|tank)\b/.test(
+                    title,
+                  )
+                ? "VEHICULE"
+                : /\b(tasse|poster|t-shirt)\b/.test(title)
+                  ? "AUTRE"
+                  : "FIGURINE",
         samePersonnage: true,
         sameVersion:
-          version === undefined || target.version === null || Number(version) === target.version,
+          version === undefined ||
+          target.version === null ||
+          Number(version) === target.version,
         packaging: /\b(moc|mosc|misb|sous blister|scellee?)\b/.test(title)
           ? "SCELLE"
           : /\b(cib|en boite|avec boite)\b/.test(title)
@@ -139,7 +155,9 @@ export class FakeDraftCreator implements DraftCreator {
 
   async createDraft(input: DraftInput): Promise<DraftProduct> {
     if (this.failure) throw this.failure;
-    const existing = this.drafts.find((draft) => draft.sourceId === input.sourceId);
+    const existing = this.drafts.find(
+      (draft) => draft.sourceId === input.sourceId,
+    );
     if (existing) return { ...existing.product, created: false };
     const number = this.drafts.length + 1;
     const product: DraftProduct = {

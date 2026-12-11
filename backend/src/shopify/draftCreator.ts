@@ -6,7 +6,11 @@ import type {
   VisionAnalysis,
 } from "../domain.js";
 import { request, type FetchLike } from "../http/retry.js";
-import { assertNoUserErrors, type ShopifyGraphql, type UserError } from "./client.js";
+import {
+  assertNoUserErrors,
+  type ShopifyGraphql,
+  type UserError,
+} from "./client.js";
 import { findOnlineStorePublicationId, PUBLISH } from "./publisher.js";
 
 export interface DraftInput {
@@ -60,17 +64,23 @@ export function buildMetafields(
         sample_size: estimate.sampleSize,
         rejected_count: estimate.rejectedCount,
         estimated_at: new Date().toISOString().slice(0, 10),
-        references: estimate.references.map(({ title, price, url, source, kind, reference }) => ({
-          title,
-          price,
-          url,
-          source,
-          kind,
-          reference: reference ?? false,
-        })),
+        references: estimate.references.map(
+          ({ title, price, url, source, kind, reference }) => ({
+            title,
+            price,
+            url,
+            source,
+            kind,
+            reference: reference ?? false,
+          }),
+        ),
       }),
     ),
-    field("defects", "list.single_line_text_field", JSON.stringify(analysis.defauts_detectes)),
+    field(
+      "defects",
+      "list.single_line_text_field",
+      JSON.stringify(analysis.defauts_detectes),
+    ),
     field("has_box", "boolean", String(accessoires.boite)),
     field("has_manual", "boolean", String(accessoires.notice)),
     field("is_complete", "boolean", String(accessoires.complet)),
@@ -159,7 +169,10 @@ export interface ShopifyDraftCreatorOptions {
   fetchImpl?: FetchLike | undefined;
 }
 
-export function adminProductUrl(storeDomain: string, productGid: string): string {
+export function adminProductUrl(
+  storeDomain: string,
+  productGid: string,
+): string {
   const store = storeDomain.replace(/\.myshopify\.com$/i, "");
   return `https://admin.shopify.com/store/${store}/products/${productGid.split("/").pop() ?? ""}`;
 }
@@ -234,11 +247,20 @@ export class ShopifyDraftCreator implements DraftCreator {
     this.publicationId ??= await findOnlineStorePublicationId(this.shopify);
     const data = await this.shopify.query<{
       publishablePublish: { userErrors: UserError[] };
-    }>(PUBLISH, { id: productId, input: [{ publicationId: this.publicationId }] });
-    assertNoUserErrors("publishablePublish", data.publishablePublish.userErrors);
+    }>(PUBLISH, {
+      id: productId,
+      input: [{ publicationId: this.publicationId }],
+    });
+    assertNoUserErrors(
+      "publishablePublish",
+      data.publishablePublish.userErrors,
+    );
   }
 
-  private toDraft(product: { id: string; handle: string }, created: boolean): DraftProduct {
+  private toDraft(
+    product: { id: string; handle: string },
+    created: boolean,
+  ): DraftProduct {
     return {
       id: product.id,
       handle: product.handle,
@@ -251,9 +273,10 @@ export class ShopifyDraftCreator implements DraftCreator {
    * Un brouillon déjà créé pour ce dépôt est retrouvé par son tag au lieu d'être dupliqué. Le SKU
    * ne convient pas : une nouvelle analyse peut changer l'état ou l'année, donc le SKU.
    */
-  private async findBySource(
-    sourceId: string,
-  ): Promise<{ currency: string; existing: { id: string; handle: string } | undefined }> {
+  private async findBySource(sourceId: string): Promise<{
+    currency: string;
+    existing: { id: string; handle: string } | undefined;
+  }> {
     const tag = sourceTag(sourceId);
     const data = await this.shopify.query<{
       shop: { currencyCode: string };
@@ -261,17 +284,20 @@ export class ShopifyDraftCreator implements DraftCreator {
     }>(FIND_BY_SOURCE, { query: `tag:"${tag}"` });
     return {
       currency: data.shop.currencyCode,
-      existing: data.products.nodes.find((product) => product.tags.includes(tag)),
+      existing: data.products.nodes.find((product) =>
+        product.tags.includes(tag),
+      ),
     };
   }
 
   private async resolveLocationId(): Promise<string> {
     if (!this.locationId) {
-      const data = await this.shopify.query<{ locations: { nodes: { id: string }[] } }>(
-        FIRST_LOCATION,
-      );
+      const data = await this.shopify.query<{
+        locations: { nodes: { id: string }[] };
+      }>(FIRST_LOCATION);
       const id = data.locations.nodes[0]?.id;
-      if (!id) throw new Error("Aucun emplacement de stock dans la boutique Shopify.");
+      if (!id)
+        throw new Error("Aucun emplacement de stock dans la boutique Shopify.");
       this.locationId = id;
     }
     return this.locationId;
@@ -294,7 +320,10 @@ export class ShopifyDraftCreator implements DraftCreator {
     ]);
 
     const data = await this.shopify.query<{
-      productSet: { product: { id: string; handle: string } | null; userErrors: UserError[] };
+      productSet: {
+        product: { id: string; handle: string } | null;
+        userErrors: UserError[];
+      };
     }>(
       PRODUCT_SET,
       {
@@ -309,9 +338,14 @@ export class ShopifyDraftCreator implements DraftCreator {
           files: sources.map((originalSource, index) => ({
             originalSource,
             contentType: "IMAGE",
-            alt: index === 0 ? listing.title : `${listing.title} (photo ${index + 1})`,
+            alt:
+              index === 0
+                ? listing.title
+                : `${listing.title} (photo ${index + 1})`,
           })),
-          productOptions: [{ name: "Title", values: [{ name: "Default Title" }] }],
+          productOptions: [
+            { name: "Title", values: [{ name: "Default Title" }] },
+          ],
           variants: [
             {
               optionValues: [{ optionName: "Title", name: "Default Title" }],
@@ -321,7 +355,9 @@ export class ShopifyDraftCreator implements DraftCreator {
               // Pièce unique : stock suivi, une seule unité, pas de survente.
               inventoryPolicy: "DENY",
               inventoryItem: { tracked: true },
-              inventoryQuantities: [{ locationId, name: "available", quantity: 1 }],
+              inventoryQuantities: [
+                { locationId, name: "available", quantity: 1 },
+              ],
             },
           ],
         },
@@ -329,7 +365,8 @@ export class ShopifyDraftCreator implements DraftCreator {
       { idempotent: false },
     );
     assertNoUserErrors("productSet", data.productSet.userErrors);
-    if (!data.productSet.product) throw new Error("Shopify n'a pas renvoyé le produit créé.");
+    if (!data.productSet.product)
+      throw new Error("Shopify n'a pas renvoyé le produit créé.");
     const draft = this.toDraft(data.productSet.product, true);
     // Sans prix, pas de canal : une fiche activée depuis l'admin serait en vente à 0.
     if (estimate.suggestedPrice === null) {

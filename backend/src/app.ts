@@ -1,4 +1,7 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyServerOptions,
+} from "fastify";
 import { registerValidationRoutes } from "./validation/routes.js";
 import type { ValidationService } from "./validation/service.js";
 
@@ -17,7 +20,10 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
         ...(options.logStream ? { stream: options.logStream } : {}),
         // Sans la query string : elle porte le jeton des liens d'action.
         serializers: {
-          req: (request) => ({ method: request.method, url: request.url.split("?")[0] ?? "" }),
+          req: (request) => ({
+            method: request.method,
+            url: request.url.split("?")[0] ?? "",
+          }),
         },
       }
     : false;

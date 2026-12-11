@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-export const CONDITIONS = ["MINT", "NEAR_MINT", "GOOD", "FAIR", "POOR"] as const;
+export const CONDITIONS = [
+  "MINT",
+  "NEAR_MINT",
+  "GOOD",
+  "FAIR",
+  "POOR",
+] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
 /** Factions et sous-équipes de l'univers G.I. Joe : une collection Shopify par entrée. */
@@ -30,18 +36,30 @@ const percent = z.coerce.number().min(0).max(100).transform(Math.round);
 export const PACKAGINGS = ["SCELLE", "BOITE", "LOOSE"] as const;
 export type Packaging = (typeof PACKAGINGS)[number];
 
+/** Ce que la boutique vend : une figurine, un véhicule entier ou un playset entier (base, QG, porte-avions). */
+export const ITEM_KINDS = ["FIGURINE", "VEHICULE", "PLAYSET"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
 export const visionAnalysisSchema = z.object({
-  /** La boutique ne vend que des figurines G.I. Joe : tout autre objet est refusé. */
-  est_figurine_gi_joe: z.boolean(),
+  /** La boutique ne vend que du G.I. Joe : tout autre objet, ou une pièce détachée seule, est refusé. */
+  est_gi_joe: z.boolean(),
+  /** Sans repli : un type inconnu sur un article G.I. Joe fait refuser la réponse plutôt que de le classer en figurine. */
+  type_objet: z.enum(ITEM_KINDS),
   nom_objet: z.string().trim().min(1),
-  /** Nom de code seul, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
+  /** Nom de code du personnage, ou nom du véhicule ou du playset, sans version ni sous-équipe : sert à vérifier les comparables de prix. */
   personnage: z.string().trim().default(""),
   version: z.coerce.number().int().min(1).max(99).nullable().catch(null),
   /** SCELLE : jamais ouverte (MOC, MISB). BOITE : ouverte, avec sa carte ou sa boîte (CIB). LOOSE : sans emballage. */
   conditionnement: z.enum(PACKAGINGS).catch("LOOSE"),
   categorie: z.enum(CATEGORIES).catch("Autre"),
   marque_licence: z.string().trim().default(""),
-  annee_estimee: z.coerce.number().int().min(1850).max(2100).nullable().catch(null),
+  annee_estimee: z.coerce
+    .number()
+    .int()
+    .min(1850)
+    .max(2100)
+    .nullable()
+    .catch(null),
   edition_speciale: z.boolean().default(false),
   etat: z.enum(CONDITIONS),
   defauts_detectes: z.array(z.string().trim().min(1)).default([]),
@@ -77,11 +95,15 @@ export interface Comparable {
   kind: ComparableKind;
   /** Prix d'un marchand spécialisé validé par Nizar : pèse plus qu'une annonce de place de marché. */
   reference?: boolean;
+  /** Rayon du marchand de référence : figurine, ou véhicule (qui couvre aussi ses playsets). */
+  referenceKind?: "FIGURINE" | "VEHICULE";
 }
 
-/** Ce qu'un comparable doit être pour compter : la même figurine, dans le même conditionnement. */
+/** Ce qu'un comparable doit être pour compter : le même objet, du même type, dans le même conditionnement. */
 export interface PricingTarget {
   query: string;
+  kind: ItemKind;
+  /** Nom de code du personnage, ou nom du véhicule ou du playset. */
   character: string;
   version: number | null;
   year: number | null;

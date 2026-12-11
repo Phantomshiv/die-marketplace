@@ -40,7 +40,9 @@ export function nameCode(name: string): string {
     .filter(Boolean);
   const code = words
     .map((word) =>
-      word.length > 4 ? word.charAt(0) + word.slice(1).replace(/[AEIOUY]/g, "") : word,
+      word.length > 4
+        ? word.charAt(0) + word.slice(1).replace(/[AEIOUY]/g, "")
+        : word,
     )
     .join("")
     .slice(0, NAME_CODE_LENGTH);
@@ -50,7 +52,10 @@ export function nameCode(name: string): string {
 /** Identifiant court dérivé de la source (ID Drive) : le même dépôt donne toujours le même SKU. */
 export function uniqueId(sourceId: string): string {
   const digest = createHash("sha256").update(sourceId).digest();
-  return (digest.readUInt32BE(0) % 36 ** 4).toString(36).toUpperCase().padStart(4, "0");
+  return (digest.readUInt32BE(0) % 36 ** 4)
+    .toString(36)
+    .toUpperCase()
+    .padStart(4, "0");
 }
 
 export interface SkuInput {
