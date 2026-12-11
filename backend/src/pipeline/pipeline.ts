@@ -134,7 +134,8 @@ export async function analyzeItem(
   });
   if (product.warning) deps.logger?.error(product.warning);
 
-  const [photo] = images;
+  // Le modèle d'image ne lit pas les GIF : première photo qu'il sait lire.
+  const photo = images.find((image) => image.mimeType !== "image/gif");
   if (product.created && deps.hero && photo) {
     try {
       const hero = await deps.hero.artist.draw(photo);

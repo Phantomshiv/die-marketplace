@@ -210,8 +210,12 @@ describe("pipeline", () => {
     const hero = { filename: "personnage.png", mimeType: "image/png", data: png };
     const attach = vi.fn(async () => undefined);
     const ok = await setup({ hero: { artist: { draw: async () => hero }, store: { attach } } });
-    ok.drive.addFile("duke.jpg", "image/jpeg", ok.inbox.id, png);
+    const draw = vi.spyOn(ok.deps.hero?.artist ?? { draw: async () => null }, "draw");
+    const item = await ok.drive.createFolder("duke", ok.inbox.id);
+    ok.drive.addFile("1-anim.gif", "image/gif", item.id, png);
+    ok.drive.addFile("2-face.jpg", "image/jpeg", item.id, png);
     await runOnce(ok.deps);
+    expect(draw.mock.calls[0]?.[0].mimeType).toBe("image/jpeg");
     expect(attach).toHaveBeenCalledWith(ok.drafts.drafts[0]?.product.id, hero, expect.any(String));
 
     const error = vi.fn();
