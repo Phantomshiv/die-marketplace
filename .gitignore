@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Identifiants Google (ne jamais committer)
+*credentials*.json
+*service-account*.json
+# Shopify CLI
+.shopify/
